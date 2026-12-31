@@ -2434,13 +2434,14 @@ body::after {
   position: absolute;
   z-index: 5;
   min-width: 132px;
-  max-width: 220px;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px));
   pointer-events: none;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.8);
-  padding: 8px 9px;
+  padding: 8px 10px;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   transition:
@@ -2455,20 +2456,23 @@ body::after {
   color: var(--text-tertiary);
   font-size: 10px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .instance-chart-tooltip-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--text-secondary);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .instance-chart-tooltip-row strong {
   color: var(--text-primary);
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .instance-chart-tooltip-dot {
@@ -3133,6 +3137,63 @@ body::after {
 
   .instance-axis-slider-handle {
     width: 14px;
+  }
+}
+
+/* === 丢包色带（对齐纵轴滑块与 uPlot 绘图区） === */
+.instance-ping-loss-wrap {
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.instance-ping-loss-wrap.has-vslider {
+  padding-left: 38px;
+}
+
+.ping-loss-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ping-loss-cursor {
+  position: absolute;
+  top: 0;
+  bottom: -10px;
+  width: 0;
+  border-right: 1px dashed #607d8b;
+  pointer-events: none;
+}
+
+.instance-ping-loss-wrap + .instance-ping-chart-row > .instance-uplot-wrap.is-large {
+  margin-top: 0;
+}
+
+.ping-loss-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: 10px;
+}
+
+.ping-loss-label {
+  flex: none;
+  box-sizing: border-box;
+  padding-right: 8px;
+  font-size: 8.5px;
+  line-height: 1;
+  color: var(--text-secondary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .instance-ping-loss-wrap.has-vslider {
+    padding-left: 32px;
   }
 }
 

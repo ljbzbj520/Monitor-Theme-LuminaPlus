@@ -215,3 +215,54 @@ export function pingTasksFromMetricStats(stats: PingTaskStats[]): PingTask[] {
   }
   return [...tasks.values()].sort((left, right) => left.id - right.id);
 }
+
+const EDGE_FILL_CELLS = 2.5;
+
+/** 计算丢包色带每个采样格的起止时间戳；断档处不向空缺处延展。 */
+export function resolveLossCellSpans(
+  times: number[],
+  loss: Array<number | null>,
+  edges: { start?: number; end?: number } = {},
+): Array<[number, number] | null> {
+  const gaps: number[] = [];
+  for (let index = 1; index < times.length; index += 1) {
+    const gap = times[index] - times[index - 1];
+    if (gap > 0) gaps.push(gap);
+  }
+  gaps.sort((left, right) => left - right);
+  const typical = gaps[Math.floor((gaps.length - 1) / 2)] ?? 0;
+  const half = typical / 2;
+
+  const reach = (time: number, neighbor: number | undefined, neighborHasData: boolean) => {
+    if (neighbor == null) return half;
+    const toMidpoint = Math.abs(neighbor - time) / 2;
+    return neighborHasData ? toMidpoint : Math.min(toMidpoint, half);
+  };
+
+  const spans = times.map((time, index): [number, number] | null => {
+    if (loss[index] == null) return null;
+    return [
+      time - reach(time, times[index - 1], loss[index - 1] != null),
+      time + reach(time, times[index + 1], loss[index + 1] != null),
+    ];
+  });
+
+  const maxFill = typical * EDGE_FILL_CELLS;
+  const first = spans.findIndex((span) => span != null);
+  let last = -1;
+  for (let index = spans.length - 1; index >= 0; index -= 1) {
+    if (spans[index] != null) {
+      last = index;
+      break;
+    }
+  }
+  const firstSpan = first >= 0 ? spans[first] : null;
+  const lastSpan = last >= 0 ? spans[last] : null;
+  if (firstSpan && edges.start != null && times[first] - edges.start <= maxFill) {
+    firstSpan[0] = Math.min(firstSpan[0], edges.start);
+  }
+  if (lastSpan && edges.end != null && edges.end - times[last] <= maxFill) {
+    lastSpan[1] = Math.max(lastSpan[1], edges.end);
+  }
+  return spans;
+}

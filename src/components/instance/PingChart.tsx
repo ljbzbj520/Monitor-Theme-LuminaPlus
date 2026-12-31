@@ -14,7 +14,9 @@ import {
   type ChartTooltipState,
 } from "./chartShared";
 import { ChartTooltip, SwitchToggle } from "./ChartParts";
+import { PingLossStrip, type PingLossRow } from "./PingLossStrip";
 import { RangeSlider } from "./RangeSlider";
+import { useNodeMetrics } from "@/hooks/useNode";
 import { alignPingChartRecords } from "./pingChartData";
 import {
   cutPeakValues,
@@ -257,6 +259,8 @@ export function PingChart({
 
     applyRange(validMin, validMax);
   };
+  const liveMetrics = useNodeMetrics(uuid);
+  const [cursorLeft, setCursorLeft] = useState<number | null>(null);
   const chartRef = useRef<uPlot.AlignedData>([[]]);
   const latencyLossRef = useRef<Array<Array<number | null | undefined>>>([]);
   const [tooltip, setTooltip] = useState<ChartTooltipState>({
@@ -567,6 +571,21 @@ export function PingChart({
     return map;
   }, [chart, tasks, xZoom]);
 
+  const lossRows = useMemo<PingLossRow[]>(() => {
+    if (chartMetric !== "latency" || !latencyResult) return [];
+    return visibleTasks.map((task) => {
+      const taskIndex = taskIndexById.get(task.id) ?? 0;
+      const series = latencyResult.loss[taskIndex] ?? [];
+      return {
+        id: task.id,
+        label: taskLabels.get(task.id) ?? `任务 #${task.id}`,
+        loss: series.map((value) =>
+          typeof value === "number" && Number.isFinite(value) ? value : null,
+        ),
+      };
+    });
+  }, [chartMetric, latencyResult, taskIndexById, taskLabels, visibleTasks]);
+
   const baseOptions = useMemo<Omit<uPlot.Options, "width" | "height"> | null>(() => {
     if (!chart) return null;
     const { grid, text } = getAxisColors(isDark);
@@ -675,82 +694,16 @@ export function PingChart({
           tooltipHooks.onInit,
         ],
         destroy: [tooltipHooks.onDestroy],
-        setCursor: [tooltipHooks.onSetCursor],
-        draw:
-          chartMetric === "latency"
-            ? [
-                (u) => {
-                  const lossSeries = latencyResult?.loss ?? [];
-                  const times = u.data[0];
-                  if (!times || times.length === 0 || lossSeries.length === 0) return;
-                  const { left, top, width, height } = u.bbox;
-                  if (width <= 0 || height <= 0) return;
-                  const xMin = u.scales.x.min;
-                  const xMax = u.scales.x.max;
-                  if (xMin == null || xMax == null) return;
-
-                  const dpr = window.devicePixelRatio || 1;
-                  const ctx = u.ctx;
-                  const barW = Math.max(2 * dpr, Math.min(3.5 * dpr, (width / Math.max(60, times.length)) * 0.55));
-                  const bottomY = top + height;
-
-                  ctx.save();
-                  ctx.beginPath();
-                  ctx.rect(left, top, width, height);
-                  ctx.clip();
-
-                  for (let taskIndex = 0; taskIndex < tasks.length; taskIndex += 1) {
-                    const task = tasks[taskIndex];
-                    if (hiddenTasks.has(task.id)) continue;
-                    const taskLoss = lossSeries[taskIndex];
-                    const taskLatency = u.data[taskIndex + 1];
-                    if (!taskLoss) continue;
-                    const strokeColor =
-                      taskColors.get(task.id) ?? colorForSeries(taskIndex, tasks.length);
-
-                    for (let i = 0; i < times.length; i += 1) {
-                      const ts = times[i];
-                      if (ts < xMin || ts > xMax) continue;
-                      const lossPct = taskLoss[i];
-                      if (typeof lossPct !== "number" || !Number.isFinite(lossPct) || lossPct <= 0) {
-                        continue;
-                      }
-                      const cx = u.valToPos(ts, "x", true);
-                      if (!Number.isFinite(cx)) continue;
-
-                      // 底部红色半透明丢包竖条，一眼区分丢包时段与严重程度
-                      const barH = Math.max(
-                        4 * dpr,
-                        Math.min(1, lossPct / 100) * height * 0.22,
-                      );
-                      ctx.fillStyle = "rgba(239, 68, 68, 0.36)";
-                      ctx.fillRect(cx - barW / 2, bottomY - barH, barW, barH);
-
-                      // 在对应折线点位叠一个小型红点，标明是哪条线路发生了丢包
-                      const lat = taskLatency?.[i];
-                      if (typeof lat === "number" && Number.isFinite(lat)) {
-                        const cy = u.valToPos(lat, "y", true);
-                        if (Number.isFinite(cy)) {
-                          const radius = (lossPct >= 50 ? 3.1 : 2.3) * dpr;
-                          ctx.beginPath();
-                          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                          ctx.fillStyle = "#ef4444";
-                          ctx.fill();
-                          ctx.lineWidth = 1.1 * dpr;
-                          ctx.strokeStyle = strokeColor;
-                          ctx.stroke();
-                        }
-                      }
-                    }
-                  }
-
-                  ctx.restore();
-                },
-              ]
-            : undefined,
+        setCursor: [
+          tooltipHooks.onSetCursor,
+          (u) => {
+            const left = u.cursor.left;
+            setCursorLeft(left != null && Number.isFinite(left) && left >= 0 ? left : null);
+          },
+        ],
       },
     };
-  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, latencyResult, p95ByTask, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
+  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, p95ByTask, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
 
   const options = useMemo<uPlot.Options | null>(
     () => (baseOptions ? { ...baseOptions, width: w, height: h } : null),
@@ -1052,6 +1005,22 @@ export function PingChart({
           );
         })}
       </div>
+
+      {chartMetric === "latency" && chart && lossRows.length > 0 && (
+        <div className="instance-ping-loss-wrap has-vslider">
+          <PingLossStrip
+            times={chart[0] as number[]}
+            xRange={effectiveXRange}
+            rows={lossRows}
+            chartWidth={w}
+            gutter={56}
+            rightPad={14}
+            isDark={isDark}
+            fillEnd={liveMetrics?.online !== false}
+            cursorLeft={cursorLeft}
+          />
+        </div>
+      )}
 
       <div className="instance-ping-chart-row">
         {chart && visibleTasks.length > 0 && chartMetric === "latency" && (
