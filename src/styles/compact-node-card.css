@@ -880,3 +880,56 @@
   grid-row: 1;
   align-self: center;
 }
+
+/* === 桌面端与全局小卡片深度紧凑化 + 标题行内联 V4/V6 徽章 === */
+.compact-node-card {
+  padding: 10px 12px !important;
+  gap: 7px !important;
+}
+
+.compact-node-title-row {
+  gap: 6px;
+}
+
+.compact-node-title-row .ip-stack-badge {
+  height: 17px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.compact-node-vitals {
+  padding-top: 7px !important;
+  row-gap: 6px !important;
+  column-gap: 10px !important;
+}
+
+.compact-node-gauge {
+  gap: 4px !important;
+}
+
+.compact-node-info-strip {
+  padding: 5px 7px !important;
+}
+
+.compact-node-traffic-body {
+  row-gap: 4px !important;
+}
+
+.compact-node-bottom {
+  padding-top: 7px !important;
+  gap: 5px !important;
+}
+
+.compact-node-card .multi-ping-status.is-compact .multi-ping-columns {
+  gap: 10px;
+}
+
+.compact-node-card .multi-ping-status.is-compact .multi-ping-metric-column {
+  gap: 4px;
+}
+
+.compact-node-card .multi-ping-status.is-compact .multi-ping-buckets {
+  height: 7px;
+}
