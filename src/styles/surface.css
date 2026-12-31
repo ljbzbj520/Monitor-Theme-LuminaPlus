@@ -3133,3 +3133,78 @@ body::after {
     width: 18px;
   }
 }
+
+/* === 手机端实例详情页上半部精简紧凑化 === */
+@media (max-width: 640px) {
+  .instance-page-container {
+    gap: 10px !important;
+    padding-top: 2px !important;
+  }
+
+  .instance-page-back {
+    font-size: 11.5px;
+    margin-bottom: -4px;
+    gap: 3px;
+  }
+
+  .instance-panel {
+    padding: 9px 10px;
+    border-radius: 12px;
+  }
+
+  .instance-panel-header {
+    margin-bottom: 6px;
+  }
+
+  .instance-panel-title {
+    font-size: 13.5px;
+  }
+
+  .instance-info-groups {
+    gap: 6px;
+  }
+
+  .instance-info-group {
+    padding: 6px 9px;
+    border-radius: 9px;
+  }
+
+  .instance-info-group-title {
+    font-size: 10.5px;
+    margin-bottom: 2px;
+  }
+
+  .instance-info-item {
+    padding: 2px 0;
+    gap: 8px;
+  }
+
+  .instance-info-label {
+    font-size: 10.5px;
+  }
+
+  .instance-info-value {
+    font-size: 10.5px;
+    line-height: 1.22;
+  }
+
+  .instance-info-item.is-stack .instance-info-label {
+    margin-bottom: 1px;
+  }
+
+  .instance-info-item.is-stack .instance-info-value {
+    margin-bottom: 2px;
+  }
+
+  .instance-info-traffic {
+    gap: 3px;
+  }
+
+  .instance-info-note {
+    font-size: 9.5px;
+  }
+
+  .instance-chart-controls {
+    gap: 6px;
+  }
+}
