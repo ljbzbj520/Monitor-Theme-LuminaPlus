@@ -5,10 +5,9 @@ import {
 } from "@/components/instance/chartShared";
 
 describe("detail chart time ranges", () => {
-  it("supports 1h, 4h, 6h, 12h, 1d, 7d and 30d for Ping when retained", () => {
+  it("supports 1h, 6h, 12h, 1d, 7d and 30d for Ping when retained", () => {
     expect(buildPingTimeRangeOptions(90 * 24)).toEqual([
       { label: "1 小时", value: 1 },
-      { label: "4 小时", value: 4 },
       { label: "6 小时", value: 6 },
       { label: "12 小时", value: 12 },
       { label: "1 天", value: 24 },
@@ -21,7 +20,6 @@ describe("detail chart time ranges", () => {
     expect(buildLoadTimeRangeOptions(90 * 24)).toEqual([
       { label: "实时", value: 0 },
       { label: "1 小时", value: 1 },
-      { label: "4 小时", value: 4 },
       { label: "6 小时", value: 6 },
       { label: "12 小时", value: 12 },
       { label: "1 天", value: 24 },

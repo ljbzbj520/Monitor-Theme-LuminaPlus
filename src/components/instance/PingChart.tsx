@@ -92,6 +92,7 @@ export function summarizePingRecords(records: PingRecord[]) {
     min: valid[0]?.value ?? null,
     max: valid[valid.length - 1]?.value ?? null,
     p50: percentileFromWeighted(valid, 0.5),
+    p95: percentileFromWeighted(valid, 0.95),
     p99: percentileFromWeighted(valid, 0.99),
     total,
     lost,
@@ -509,13 +510,46 @@ export function PingChart({
     };
   }, [hours]);
 
+  const p95ByTask = useMemo(() => {
+    const map = new Map<number, number | null>();
+    if (!chart) return map;
+    const times = chart[0];
+    for (let index = 0; index < tasks.length; index += 1) {
+      const series = chart[index + 1] as Array<number | null | undefined> | undefined;
+      if (!series) {
+        map.set(tasks[index].id, null);
+        continue;
+      }
+      const vals: number[] = [];
+      for (let i = 0; i < series.length; i += 1) {
+        const value = series[i];
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) continue;
+        if (xZoom && times) {
+          const ts = times[i];
+          if (ts < xZoom[0] || ts > xZoom[1]) continue;
+        }
+        vals.push(value);
+      }
+      if (vals.length === 0) {
+        map.set(tasks[index].id, null);
+      } else {
+        vals.sort((a, b) => a - b);
+        const pos = (vals.length - 1) * 0.95;
+        const lo = Math.floor(pos);
+        const hi = Math.ceil(pos);
+        map.set(tasks[index].id, lo === hi ? vals[lo] : vals[lo] + (vals[hi] - vals[lo]) * (pos - lo));
+      }
+    }
+    return map;
+  }, [chart, tasks, xZoom]);
+
   const baseOptions = useMemo<Omit<uPlot.Options, "width" | "height"> | null>(() => {
     if (!chart) return null;
     const { grid, text } = getAxisColors(isDark);
     const tooltipHooks = buildChartTooltipHooks({
       dataRef: chartRef,
       rangeHours: hours,
-      estimatedWidth: 196,
+      estimatedWidth: chartMetric === "latency" ? 246 : 196,
       setTooltip,
       buildRows: (idx) =>
         visibleTasks
@@ -523,6 +557,7 @@ export function PingChart({
             const taskIndex = taskIndexById.get(task.id) ?? 0;
             const raw = chartRef.current[taskIndex + 1]?.[idx] as number | null | undefined;
             return {
+              taskId: task.id,
               label: taskLabels.get(task.id) ?? `任务 #${task.id}`,
               raw: typeof raw === "number" && Number.isFinite(raw) ? raw : null,
               color: taskColors.get(task.id) ?? colorForSeries(taskIndex, tasks.length),
@@ -533,16 +568,21 @@ export function PingChart({
             if (b.raw == null) return -1;
             return b.raw - a.raw;
           })
-          .map(({ label, raw, color }) => ({
-            label,
-            value:
-              raw == null
-                ? "—"
-                : chartMetric === "loss"
-                  ? `${raw.toFixed(1)}%`
-                  : `${raw.toFixed(1)} ms`,
-            color,
-          })),
+          .map(({ taskId, label, raw, color }) => {
+            const p95 = p95ByTask.get(taskId);
+            return {
+              label,
+              value:
+                raw == null
+                  ? "—"
+                  : chartMetric === "loss"
+                    ? `${raw.toFixed(1)}%`
+                    : p95 != null
+                      ? `${raw.toFixed(1)} ms · P95 ${Math.round(p95)}`
+                      : `${raw.toFixed(1)} ms`,
+              color,
+            };
+          }),
     });
     return {
       padding: [10, 14, 12, 2],
@@ -603,7 +643,7 @@ export function PingChart({
         setCursor: [tooltipHooks.onSetCursor],
       },
     };
-  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
+  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, p95ByTask, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
 
   const options = useMemo<uPlot.Options | null>(
     () => (baseOptions ? { ...baseOptions, width: w, height: h } : null),

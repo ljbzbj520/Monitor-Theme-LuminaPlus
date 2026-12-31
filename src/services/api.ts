@@ -32,6 +32,7 @@ interface MonitorMe {
   github?: boolean;
   site_name?: string;
   public_page?: boolean;
+  history_days?: number;
 }
 
 interface MonitorMetrics {
@@ -531,7 +532,10 @@ export async function getPublic(options?: ApiCallOptions): Promise<PublicConfig>
     record_enabled: true,
     record_preserve_time: 0,
     ping_record_preserve_time: 0,
-    metric_retention_days: 7,
+    metric_retention_days:
+      typeof me.history_days === "number" && Number.isFinite(me.history_days) && me.history_days > 0
+        ? Math.floor(me.history_days)
+        : 30,
     custom_head: "",
     custom_body: "",
     theme_settings: themeSettings,
