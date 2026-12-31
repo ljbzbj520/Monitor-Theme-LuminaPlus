@@ -964,3 +964,27 @@
     height: 5.5px;
   }
 }
+
+/* === 小卡片中间信息条：图标紧贴文字 + 两行垂直对齐 + 整块水平居中 === */
+.compact-node-info-tile {
+  align-items: center;
+}
+
+.compact-node-info-content {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.compact-node-info-row {
+  justify-content: flex-start;
+  gap: 5px;
+}
+
+.compact-node-info-row-value {
+  text-align: left;
+}
+
+.compact-node-traffic-pulse {
+  justify-content: center;
+}
