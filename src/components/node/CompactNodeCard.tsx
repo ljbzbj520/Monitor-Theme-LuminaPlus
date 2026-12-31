@@ -8,6 +8,7 @@ import {
   CircleDollarSign,
   Clock3,
   Cpu,
+  Database,
   Gauge,
   HardDrive,
   MemoryStick,
@@ -38,7 +39,6 @@ import {
 } from "./nodeCardShared";
 import { IpStackBadges } from "./IpStackBadges";
 import { NodeTodayTrafficPopover } from "./NodeTodayTrafficPopover";
-import { TrafficQuotaLabel } from "./TrafficQuotaLabel";
 import type { TrafficResetDisplay } from "@/utils/trafficReset";
 import type {
   NodeInfo,
@@ -553,8 +553,8 @@ function CompactNodeInfoStrip({
           {showCosts && (
             <CompactInfoRow
               icon={<CircleDollarSign size={12} strokeWidth={2.2} />}
-              value={renewalPrice || "未填"}
-              color={renewalPrice ? "var(--status-success)" : "var(--text-tertiary)"}
+              value={renewalPrice || "免费"}
+              color={renewalPrice ? "var(--text-secondary)" : "var(--text-tertiary)"}
             />
           )}
         </CompactInfoTile>
@@ -600,23 +600,56 @@ function CompactTrafficBar({
     "--compact-gauge-fill": `${fillFraction * 100}%`,
   } as CSSProperties;
 
+  const resetMatch = reset?.label?.match(/^(\d+)天后重置$/);
+  const labelContent = reset ? (
+    reset.label === "今日重置" ? (
+      <span className="compact-node-traffic-text">
+        <span>流量：</span>
+        <strong className="compact-node-traffic-reset-num">今日</strong>
+        <span>重置</span>
+      </span>
+    ) : resetMatch ? (
+      <span className="compact-node-traffic-text">
+        <span>流量：余</span>
+        <strong className="compact-node-traffic-reset-num">{resetMatch[1]}</strong>
+        <span>天重置</span>
+      </span>
+    ) : (
+      <span className="compact-node-traffic-text">流量：{reset.label}</span>
+    )
+  ) : (
+    <span className="compact-node-traffic-text">流量</span>
+  );
+
   return (
     <div
       className="compact-node-traffic"
       style={style}
-      title={`流量 · ${traffic.typeLabel} · ${traffic.detail}${uptimeLabel ? ` · ${uptimeLabel}` : ""}`}
+      title={`流量 · ${traffic.typeLabel} · ${traffic.detail}${reset ? ` · ${reset.title}` : ""}${uptimeLabel ? ` · ${uptimeLabel}` : ""}`}
     >
       <div className={clsx("compact-node-traffic-body", uptimeLabel && "has-uptime")}>
-        <div className="compact-node-traffic-head">
-          <TrafficQuotaLabel remainingLabel={traffic.remainingLabel} reset={reset} />
-          {uptimeLabel ? (
+        {uptimeLabel ? (
+          <>
+            <span className="compact-node-traffic-label">
+              <Database size={12} strokeWidth={2.1} />
+              {labelContent}
+            </span>
+            <div className="compact-node-gauge-track" aria-hidden />
             <span className="compact-node-traffic-uptime">{uptimeLabel}</span>
-          ) : (
-            <span className="traffic-quota-usage">{traffic.detail}</span>
-          )}
-        </div>
-        <div className="compact-node-gauge-track" aria-hidden />
-        {uptimeLabel && <span className="compact-node-traffic-value">{traffic.detail}</span>}
+            <span className="compact-node-traffic-value">{traffic.detail}</span>
+          </>
+        ) : (
+          <>
+            <div className="compact-node-traffic-head">
+              <span className="compact-node-traffic-label">
+                <Database size={12} strokeWidth={2.1} />
+                {labelContent}
+              </span>
+              <span className="compact-node-traffic-value">{traffic.detail}</span>
+            </div>
+            <div className="compact-node-gauge-track" aria-hidden />
+          </>
+        )}
       </div>
     </div>
   );

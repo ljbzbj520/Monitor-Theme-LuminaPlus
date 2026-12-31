@@ -2883,3 +2883,157 @@ body::after {
     height: 14px;
   }
 }
+
+/* === Ping 图表横轴/纵轴双滑块拖动调节器 === */
+.instance-axis-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 2px 14px 4px 54px;
+}
+
+.instance-axis-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  touch-action: none;
+}
+
+.instance-axis-slider-label {
+  flex-shrink: 0;
+  width: 30px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-align: right;
+}
+
+.instance-axis-slider-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 85%, transparent);
+  background: color-mix(in srgb, var(--surface-sunken) 78%, transparent);
+  overflow: visible;
+}
+
+.instance-axis-slider-edge {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  pointer-events: none;
+  z-index: 1;
+  white-space: nowrap;
+}
+
+.instance-axis-slider-edge.is-left {
+  left: 10px;
+}
+
+.instance-axis-slider-edge.is-right {
+  right: 10px;
+}
+
+.instance-axis-slider-window {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--progress-cpu) 18%, var(--text-primary) 8%);
+  border-top: 1px solid color-mix(in srgb, var(--progress-cpu) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--progress-cpu) 45%, transparent);
+  cursor: grab;
+  z-index: 2;
+  transition: background-color 120ms ease;
+}
+
+.instance-axis-slider-window:hover {
+  background: color-mix(in srgb, var(--progress-cpu) 26%, var(--text-primary) 10%);
+}
+
+.instance-axis-slider-window:active {
+  cursor: grabbing;
+}
+
+.instance-axis-slider-handle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 12px;
+  transform: translateX(-50%);
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--border-strong) 90%, var(--progress-cpu) 35%);
+  background: var(--surface-elev);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  z-index: 3;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.instance-axis-slider-handle:hover,
+.instance-axis-slider-handle:active {
+  border-color: var(--progress-cpu);
+  transform: translateX(-50%) scaleY(1.06);
+}
+
+.instance-axis-slider-grip {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--text-secondary);
+}
+
+.instance-axis-slider-reset {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elev);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.instance-axis-slider-reset:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.instance-axis-slider-reset:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .instance-axis-sliders {
+    padding: 2px 4px 2px 4px;
+  }
+
+  .instance-axis-slider-label {
+    width: 26px;
+    font-size: 10.5px;
+  }
+
+  .instance-axis-slider-track {
+    height: 26px;
+  }
+
+  .instance-axis-slider-handle {
+    width: 14px;
+  }
+}

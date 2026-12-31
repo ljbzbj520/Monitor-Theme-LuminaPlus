@@ -14,6 +14,7 @@ import {
   type ChartTooltipState,
 } from "./chartShared";
 import { ChartTooltip, SwitchToggle } from "./ChartParts";
+import { RangeSlider } from "./RangeSlider";
 import { alignPingChartRecords } from "./pingChartData";
 import {
   cutPeakValues,
@@ -216,7 +217,12 @@ export function PingChart({
   const [connectNulls, setConnectNulls] = useState(false);
   const [cutPeak, setCutPeak] = useState(false);
   const [customYRange, setCustomYRange] = useState<StoredYRange>(() => readStoredYRange());
+  const [xZoom, setXZoom] = useState<[number, number] | null>(null);
   const [isYRangeOpen, setIsYRangeOpen] = useState(false);
+
+  useEffect(() => {
+    setXZoom(null);
+  }, [uuid, hours]);
   const [minInput, setMinInput] = useState<string>(() =>
     customYRange.min != null ? String(customYRange.min) : "",
   );
@@ -423,21 +429,53 @@ export function PingChart({
     return historyCoverageLabel(coverageMeta, times[0], times[times.length - 1]);
   }, [chart, coverageMeta]);
 
-  const yRange = useMemo<[number | null, number | null]>(() => {
-    if (!chart) return [null, null];
+  const fullXRange = useMemo<[number, number] | null>(() => {
+    if (requestedXRange) return requestedXRange;
+    const times = chart?.[0];
+    if (!times || times.length < 2) return null;
+    const first = times[0];
+    const last = times[times.length - 1];
+    if (!Number.isFinite(first) || !Number.isFinite(last) || last <= first) return null;
+    return [first, last];
+  }, [chart, requestedXRange]);
+
+  const effectiveXRange = useMemo<[number, number] | null>(() => {
+    if (xZoom && fullXRange) {
+      const s = Math.max(fullXRange[0], Math.min(xZoom[0], fullXRange[1]));
+      const e = Math.max(s + 1, Math.min(xZoom[1], fullXRange[1]));
+      return [s, e];
+    }
+    return requestedXRange;
+  }, [fullXRange, requestedXRange, xZoom]);
+
+  const dataLatencyBounds = useMemo(() => {
+    if (!chart) return { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY, allMax: 100 };
+    const times = chart[0];
     let min = Number.POSITIVE_INFINITY;
     let max = Number.NEGATIVE_INFINITY;
+    let allMax = 0;
     for (let index = 0; index < tasks.length; index += 1) {
       if (!visibleTaskIds.has(tasks[index].id)) continue;
       const series = chart[index + 1] as Array<number | null | undefined> | undefined;
       if (!series) continue;
-      for (const value of series) {
-        if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
-          if (value < min) min = value;
-          if (value > max) max = value;
+      for (let i = 0; i < series.length; i += 1) {
+        const value = series[i];
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) continue;
+        if (value > allMax) allMax = value;
+        if (xZoom && times) {
+          const ts = times[i];
+          if (ts < xZoom[0] || ts > xZoom[1]) continue;
         }
+        if (value < min) min = value;
+        if (value > max) max = value;
       }
     }
+    return { min, max, allMax: allMax > 0 ? allMax : 100 };
+  }, [chart, tasks, visibleTaskIds, xZoom]);
+
+  const yRange = useMemo<[number | null, number | null]>(() => {
+    if (!chart) return [null, null];
+    const { min, max } = dataLatencyBounds;
     if (chartMetric === "loss") {
       if (max === Number.NEGATIVE_INFINITY || max <= 5) return [0, 5];
       if (max <= 10) return [0, 10];
@@ -451,7 +489,25 @@ export function PingChart({
       customMin: customYRange.min,
       customMax: customYRange.max,
     });
-  }, [chart, chartMetric, customYRange.max, customYRange.min, tasks, visibleTaskIds]);
+  }, [chart, chartMetric, customYRange.max, customYRange.min, dataLatencyBounds]);
+
+  const ySliderMax = useMemo(() => {
+    const base = Math.max(dataLatencyBounds.allMax * 1.15, customYRange.max ?? 0, 60);
+    return Math.max(100, Math.ceil(base / 50) * 50);
+  }, [customYRange.max, dataLatencyBounds.allMax]);
+
+  const formatSliderTime = useMemo(() => {
+    const showDate = hours > 24;
+    return (sec: number) => {
+      const d = new Date(sec * 1000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      if (!showDate) return `${hh}:${mm}`;
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const da = String(d.getDate()).padStart(2, "0");
+      return `${mo}-${da} ${hh}:${mm}`;
+    };
+  }, [hours]);
 
   const baseOptions = useMemo<Omit<uPlot.Options, "width" | "height"> | null>(() => {
     if (!chart) return null;
@@ -493,8 +549,8 @@ export function PingChart({
       cursor: { drag: { x: true, y: false } },
       legend: { show: false },
       scales: {
-        x: requestedXRange
-          ? { time: true, auto: false, range: () => requestedXRange }
+        x: effectiveXRange
+          ? { time: true, auto: false, range: () => effectiveXRange }
           : { time: true },
         y: { auto: false, range: yRange },
       },
@@ -547,7 +603,7 @@ export function PingChart({
         setCursor: [tooltipHooks.onSetCursor],
       },
     };
-  }, [chart, chartMetric, connectNulls, hiddenTasks, hours, isDark, requestedXRange, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
+  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
 
   const options = useMemo<uPlot.Options | null>(
     () => (baseOptions ? { ...baseOptions, width: w, height: h } : null),
@@ -864,6 +920,45 @@ export function PingChart({
           <div className="instance-empty">当前已隐藏全部线路，点击上方按钮可恢复显示</div>
         )}
       </div>
+
+      {chart && visibleTasks.length > 0 && fullXRange && (
+        <div className="instance-axis-sliders">
+          <RangeSlider
+            label="时间"
+            min={fullXRange[0]}
+            max={fullXRange[1]}
+            valueStart={effectiveXRange ? effectiveXRange[0] : fullXRange[0]}
+            valueEnd={effectiveXRange ? effectiveXRange[1] : fullXRange[1]}
+            minSpan={Math.max(60, Math.round((fullXRange[1] - fullXRange[0]) * 0.03))}
+            formatValue={formatSliderTime}
+            isModified={xZoom != null}
+            onChange={(s, e) => {
+              const span = fullXRange[1] - fullXRange[0];
+              if (s <= fullXRange[0] + span * 0.005 && e >= fullXRange[1] - span * 0.005) {
+                setXZoom(null);
+              } else {
+                setXZoom([s, e]);
+              }
+            }}
+            onReset={() => setXZoom(null)}
+          />
+          {chartMetric === "latency" && (
+            <RangeSlider
+              label="纵轴"
+              min={0}
+              max={ySliderMax}
+              valueStart={customYRange.min ?? (yRange[0] ?? 0)}
+              valueEnd={customYRange.max ?? (yRange[1] ?? ySliderMax)}
+              minSpan={5}
+              step={1}
+              formatValue={(v) => `${Math.round(v)} ms`}
+              isModified={hasCustomYRange}
+              onChange={(s, e) => applyRange(Math.round(s), Math.round(e))}
+              onReset={() => applyRange(null, null)}
+            />
+          )}
+        </div>
+      )}
     </InstancePanel>
   );
 }
