@@ -176,9 +176,9 @@ export function useNodeCardModel(
 
   const metaModel = useMemo(() => {
     if (!meta) return null;
-    const tags = parseTags(meta.tags);
+    const tags = [...parseTags(meta.tags), ...parseTags(meta.public_remark)];
     const group = showCardGroup ? meta.group : undefined;
-    const subtitleParts = [group, meta.public_remark]
+    const subtitleParts = [group]
       .map((part) => part?.trim())
       .filter((part): part is string => Boolean(part));
     const subtitleLabels = new Set(subtitleParts.map((part) => part.toLowerCase()));

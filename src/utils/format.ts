@@ -169,7 +169,7 @@ export function formatExpireDays(
 function inferPlainTagColor(label: string): string {
   const normalized = label.trim().toLowerCase();
 
-  if (/(cn2gia|9929|cmin2)/i.test(normalized)) {
+  if (/(cn2\s*gia|9929|cmin2)/i.test(normalized)) {
     return "blue";
   }
 
@@ -180,11 +180,11 @@ function inferPlainTagColor(label: string): string {
   return "violet";
 }
 
-/** 把 `tag1<color>;tag2<color2>` 解析成 [{ label, color }]。 */
+/** 把 `tag1<color>;tag2<color2>` 或逗号/分号分隔的多标签解析成 [{ label, color }]。 */
 export function parseTags(raw: string | undefined | null): Array<{ label: string; color: string }> {
   if (!raw) return [];
   return raw
-    .split(";")
+    .split(/[;；,，]/)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((item) => {
