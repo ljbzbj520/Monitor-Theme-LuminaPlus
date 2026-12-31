@@ -32,21 +32,50 @@ function regionRank(code: string): number {
 }
 
 /**
- * 按展示地区代码聚合节点数,按固定地理优先级排序(见 REGION_PRIORITY):中国(大陆优先,含港澳台)
- * → 新加坡 → 日本 → 美国 → 欧洲诸国 → 其余。同一档内(欧洲/其余)再按数量降序、代码升序。
+ * 按展示地区代码聚合节点数。`order` 是自定义地区顺序,列在里面的地区按它排在最前;
+ * 其余按固定地理优先级(见 REGION_PRIORITY):中国(大陆优先,含港澳台) → 新加坡 → 日本 → 美国
+ * → 欧洲诸国 → 其余。同一档内(欧洲/其余)再按数量降序、代码升序。
  */
-export function getHomeRegionOptions(nodes: HomeNodeSummary[]): HomeRegionOption[] {
+export function getHomeRegionOptions(
+  nodes: ReadonlyArray<Pick<HomeNodeSummary, "region">>,
+  order: readonly string[] = [],
+): HomeRegionOption[] {
   const counts = new Map<string, number>();
   for (const node of nodes) {
     const code = getDisplayRegionCode(node.region);
     counts.set(code, (counts.get(code) ?? 0) + 1);
   }
-  return Array.from(counts, ([code, count]) => ({ code, count })).sort(
-    (a, b) =>
+  const orderIndex = new Map(order.map((code, index) => [code, index]));
+  return Array.from(counts, ([code, count]) => ({ code, count })).sort((a, b) => {
+    const left = orderIndex.get(a.code);
+    const right = orderIndex.get(b.code);
+    if (left != null || right != null) {
+      if (left == null) return 1;
+      if (right == null) return -1;
+      return left - right;
+    }
+    return (
       regionRank(a.code) - regionRank(b.code) ||
       b.count - a.count ||
-      a.code.localeCompare(b.code),
-  );
+      a.code.localeCompare(b.code)
+    );
+  });
+}
+
+/** 规范化存下来的地区顺序:只收地区代码(大写字母/数字),去重,首次出现的优先。 */
+export function normalizeHomeRegionOrder(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") continue;
+    const code = raw.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,8}$/.test(code) || seen.has(code)) continue;
+    seen.add(code);
+    result.push(code);
+    if (result.length >= 300) break;
+  }
+  return result;
 }
 
 export function getHomeGroupLabel(group: string) {

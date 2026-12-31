@@ -129,6 +129,7 @@ export interface ThemeSettings {
   showRegionBar?: boolean;
   showCardGroup?: boolean;
   homeGroupOrder?: string[];
+  homeRegionOrder?: string[];
   enableHomeSort?: boolean;
   homeSortField?: "default" | "name" | "speed" | "traffic" | "price";
   homeSortDirection?: "asc" | "desc";

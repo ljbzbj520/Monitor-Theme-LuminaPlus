@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { HomeNodeSummary } from "@/services/wsStore";
 import {
   getHomeGroupOptions,
+  getHomeRegionOptions,
   normalizeHomeGroupOrder,
+  normalizeHomeRegionOrder,
   sortHomeGroupOptions,
 } from "@/utils/homeNodes";
 
@@ -58,5 +60,30 @@ describe("home group ordering", () => {
 
   it("ignores configured groups that no longer exist and never duplicates", () => {
     expect(sortHomeGroupOptions(["US", "HK"], ["GONE", "HK", "HK"])).toEqual(["HK", "US"]);
+  });
+});
+
+describe("home region ordering", () => {
+  it("normalizeHomeRegionOrder accepts region codes, uppercases, and dedupes", () => {
+    expect(normalizeHomeRegionOrder([" us ", "jp", "US", "", 3, null, "香港", "TW"])).toEqual([
+      "US",
+      "JP",
+      "TW",
+    ]);
+    expect(normalizeHomeRegionOrder("US,JP")).toEqual([]);
+  });
+
+  it("sorts home region options by custom order first, then default geographic priority", () => {
+    const nodes = [
+      node({ uuid: "1", region: "CN" }),
+      node({ uuid: "2", region: "HK" }),
+      node({ uuid: "3", region: "TW" }),
+      node({ uuid: "4", region: "JP" }),
+      node({ uuid: "5", region: "US" }),
+      node({ uuid: "6", region: "AU" }),
+    ];
+    expect(
+      getHomeRegionOptions(nodes, ["US", "JP", "CN", "AU", "HK", "TW"]).map((r) => r.code),
+    ).toEqual(["US", "JP", "CN", "AU", "HK", "TW"]);
   });
 });

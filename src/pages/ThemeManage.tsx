@@ -70,7 +70,9 @@ import {
 import { normalizeNodeIdentityList } from "@/utils/nodeIdentity";
 import {
   dedupeGroupLabels,
+  getHomeRegionOptions,
   normalizeHomeGroupOrder,
+  normalizeHomeRegionOrder,
   sortHomeGroupOptions,
 } from "@/utils/homeNodes";
 import {
@@ -235,6 +237,7 @@ function pickManagedThemeSettings(settings: ResolvedThemeSettings) {
     showRegionBar: settings.showRegionBar,
     showCardGroup: settings.showCardGroup,
     homeGroupOrder: settings.homeGroupOrder,
+    homeRegionOrder: settings.homeRegionOrder,
     enableHomeSort: settings.enableHomeSort,
     homeSortField: settings.homeSortField,
     homeSortDirection: settings.homeSortDirection,
@@ -875,6 +878,17 @@ export function ThemeManage() {
     [next[index], next[target]] = [next[target], next[index]];
     patch("homeGroupOrder", next);
   };
+  const orderedDraftRegions = useMemo(
+    () => getHomeRegionOptions(sortedClients, draft.homeRegionOrder),
+    [sortedClients, draft.homeRegionOrder],
+  );
+  const moveRegion = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= orderedDraftRegions.length) return;
+    const next = orderedDraftRegions.map((item) => item.code);
+    [next[index], next[target]] = [next[target], next[index]];
+    patch("homeRegionOrder", next);
+  };
 
   const filteredTasks = useMemo(() => {
     const keyword = taskSearch.trim().toLowerCase();
@@ -1055,6 +1069,7 @@ export function ThemeManage() {
         rest.homepageMultiPingNodeTaskIds,
       ),
       homeGroupOrder: normalizeHomeGroupOrder(rest.homeGroupOrder),
+      homeRegionOrder: normalizeHomeRegionOrder(rest.homeRegionOrder),
       trafficRatingLabels: ratingLabels.traffic,
       bandwidthRatingLabels: ratingLabels.bandwidth,
       assetRatingLabels: ratingLabels.asset,
@@ -1892,6 +1907,62 @@ export function ThemeManage() {
                       onClick={() => moveGroup(index, 1)}
                       className="theme-manage-button is-compact"
                       aria-label={`下移 ${group}`}
+                    >
+                      <ChevronDown size={14} />
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">地区排序</span>
+            <span className="text-[11px] text-[var(--text-tertiary)]">
+              调整首页国旗地区筛选栏的显示顺序；新出现的地区按默认规则排在后面。
+            </span>
+          </div>
+          {orderedDraftRegions.length === 0 ? (
+            <p className="surface-inset mt-2 px-4 py-3 text-[12px] text-[var(--text-tertiary)]">
+              {clientsLoading ? "正在加载地区…" : "暂无地区数据"}
+            </p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2">
+              {orderedDraftRegions.map((item, index) => (
+                <li
+                  key={item.code}
+                  className="surface-inset flex items-center justify-between gap-3 px-4 py-2.5"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="tabular text-[12px] text-[var(--text-tertiary)]">
+                      {index + 1}
+                    </span>
+                    <Flag region={item.code} size={15} />
+                    <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                      {item.code}
+                    </span>
+                    <span className="tabular text-[11px] text-[var(--text-tertiary)]">
+                      ({item.count})
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={index === 0}
+                      onClick={() => moveRegion(index, -1)}
+                      className="theme-manage-button is-compact"
+                      aria-label={`上移 ${item.code}`}
+                    >
+                      <ChevronUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === orderedDraftRegions.length - 1}
+                      onClick={() => moveRegion(index, 1)}
+                      className="theme-manage-button is-compact"
+                      aria-label={`下移 ${item.code}`}
                     >
                       <ChevronDown size={14} />
                     </button>
