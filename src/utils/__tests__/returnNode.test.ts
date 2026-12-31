@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearReturnNode,
   consumeReturnNode,
@@ -17,9 +17,9 @@ const sessionStorageStub = {
   removeItem: (key: string) => { store.delete(key); },
   clear: () => { store.clear(); },
 };
-Object.defineProperty(globalThis, "window", {
-  value: { sessionStorage: sessionStorageStub },
-  configurable: true,
+vi.stubGlobal("sessionStorage", sessionStorageStub);
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("returnNode utility", () => {
