@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowDown,
@@ -18,6 +18,7 @@ import { recordReturnNode } from "@/utils/returnNode";
 import { IpStackBadges } from "./IpStackBadges";
 import { NodeTodayTrafficPopover } from "./NodeTodayTrafficPopover";
 import { HealthBucketTooltip } from "./HealthBucketTooltip";
+import { resolveTouchBucketIndex, TOUCH_BUCKET_HOLD_MS } from "./touchBucketPick";
 import { SimulatedPingBadge } from "./SimulatedPingBadge";
 import { useNodeCardModel } from "@/hooks/useNodeCardModel";
 import { speedRateColor } from "@/utils/metricTone";
@@ -280,8 +281,28 @@ function MiniHealthBars({
 }) {
   const width = Math.max(1, buckets.length * 4 - 1);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const touchHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoveredBucket = hoveredIndex == null ? null : (buckets[hoveredIndex] ?? null);
   const tooltip = hoveredBucket ? formatHealthBucketTooltip(hoveredBucket, kind) : null;
+
+  useEffect(
+    () => () => {
+      if (touchHoldTimerRef.current != null) clearTimeout(touchHoldTimerRef.current);
+    },
+    [],
+  );
+
+  const pickIndex = (clientX: number, rect: DOMRect) =>
+    setHoveredIndex(resolveTouchBucketIndex(clientX, rect, buckets.length));
+
+  const handleTouchPick = (clientX: number, rect: DOMRect) => {
+    pickIndex(clientX, rect);
+    if (touchHoldTimerRef.current != null) clearTimeout(touchHoldTimerRef.current);
+    touchHoldTimerRef.current = setTimeout(() => {
+      touchHoldTimerRef.current = null;
+      setHoveredIndex(null);
+    }, TOUCH_BUCKET_HOLD_MS);
+  };
 
   return (
     <div className="mini-health-chart-wrap">
@@ -290,17 +311,23 @@ function MiniHealthBars({
         viewBox={`0 0 ${width} 16`}
         preserveAspectRatio="none"
         aria-hidden
+        onPointerDown={(event) => {
+          if (supportsFineHover(event.pointerType)) return;
+          handleTouchPick(event.clientX, event.currentTarget.getBoundingClientRect());
+        }}
         onPointerMove={(event) => {
           if (!supportsFineHover(event.pointerType)) {
-            setHoveredIndex(null);
+            if (event.buttons !== 0) {
+              handleTouchPick(event.clientX, event.currentTarget.getBoundingClientRect());
+            }
             return;
           }
-          const rect = event.currentTarget.getBoundingClientRect();
-          if (rect.width <= 0 || buckets.length === 0) return;
-          const ratio = (event.clientX - rect.left) / rect.width;
-          setHoveredIndex(Math.max(0, Math.min(buckets.length - 1, Math.floor(ratio * buckets.length))));
+          pickIndex(event.clientX, event.currentTarget.getBoundingClientRect());
         }}
-        onPointerLeave={() => setHoveredIndex(null)}
+        onPointerLeave={() => {
+          if (touchHoldTimerRef.current != null) return;
+          setHoveredIndex(null);
+        }}
       >
         {buckets.map((bucket, index) => {
           const slot = healthBarSlotModel(bucket, kind);

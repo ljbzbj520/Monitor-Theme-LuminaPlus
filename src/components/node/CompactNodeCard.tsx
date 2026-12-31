@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -26,6 +26,8 @@ import { formatBytes } from "@/utils/format";
 import { speedRateColor, speedRateColorFromBytes } from "@/utils/metricTone";
 import { supportsFineHover } from "@/utils/mediaQuery";
 import { formatHealthBucketTooltip } from "./pingBucketText";
+import { HealthBucketTooltip } from "./HealthBucketTooltip";
+import { resolveTouchBucketIndex, TOUCH_BUCKET_HOLD_MS } from "./touchBucketPick";
 import { MultiPingStatus } from "./MultiPingStatus";
 import { SimulatedPingBadge } from "./SimulatedPingBadge";
 import {
@@ -218,19 +220,36 @@ function HealthBars({
 }) {
   const bars = buckets.slice(-HEALTH_BAR_COUNT);
   const containerRef = useRef<HTMLDivElement>(null);
+  const touchHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const activeIndex = hoveredIndex ?? selectedIndex;
   const activeBucket = activeIndex == null ? null : bars[activeIndex] ?? null;
   const activeTooltip = activeBucket ? formatHealthBucketTooltip(activeBucket, kind) : null;
-  const activeLeft =
-    activeIndex == null || bars.length === 0
-      ? "50%"
-      : `clamp(42px, ${((activeIndex + 0.5) / bars.length) * 100}%, calc(100% - 42px))`;
 
   const selectIndex = (next: number) => {
     if (bars.length === 0) return;
     setSelectedIndex(Math.max(0, Math.min(bars.length - 1, next)));
+  };
+
+  useEffect(
+    () => () => {
+      if (touchHoldTimerRef.current != null) clearTimeout(touchHoldTimerRef.current);
+    },
+    [],
+  );
+
+  const handleTouchPick = (clientX: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const next = resolveTouchBucketIndex(clientX, rect, bars.length);
+    if (next == null) return;
+    selectIndex(next);
+    if (touchHoldTimerRef.current != null) clearTimeout(touchHoldTimerRef.current);
+    touchHoldTimerRef.current = setTimeout(() => {
+      touchHoldTimerRef.current = null;
+      setSelectedIndex(null);
+    }, TOUCH_BUCKET_HOLD_MS);
   };
 
   return (
@@ -238,7 +257,6 @@ function HealthBars({
       ref={containerRef}
       className="compact-node-health-bars"
       data-kind={kind}
-      style={{ "--compact-health-tooltip-x": activeLeft } as CSSProperties}
       tabIndex={0}
       role="group"
       aria-label={`${kind === "latency" ? "延迟" : "丢包"}历史${activeTooltip ? `，${activeTooltip}` : ""}，使用左右方向键查看`}
@@ -250,6 +268,14 @@ function HealthBars({
         setHoveredIndex(null);
         setSelectedIndex(null);
       }}
+      onPointerDown={(event) => {
+        if (supportsFineHover(event.pointerType)) return;
+        handleTouchPick(event.clientX);
+      }}
+      onPointerMove={(event) => {
+        if (supportsFineHover(event.pointerType) || event.buttons === 0) return;
+        handleTouchPick(event.clientX);
+      }}
       onKeyDown={(event) => {
         const current = selectedIndex ?? bars.length - 1;
         if (event.key === "ArrowLeft") selectIndex(current - 1);
@@ -260,11 +286,12 @@ function HealthBars({
         event.preventDefault();
       }}
     >
-      {activeTooltip && (
-        <span className="compact-node-health-tooltip" role="status">
-          {activeTooltip}
-        </span>
-      )}
+      <HealthBucketTooltip
+        text={activeTooltip}
+        index={activeIndex}
+        count={bars.length}
+        className="compact-node-health-tooltip"
+      />
       {bars.map((bucket, index) => {
         const slot = healthBarSlotModel(bucket, kind);
         const style = {

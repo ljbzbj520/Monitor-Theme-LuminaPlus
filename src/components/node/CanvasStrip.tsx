@@ -7,6 +7,7 @@ import {
   type PointerEvent,
 } from "react";
 import { supportsFineHover } from "@/utils/mediaQuery";
+import { TOUCH_BUCKET_HOLD_MS } from "./touchBucketPick";
 
 export interface CanvasStripInteraction {
   hoverIndex: number | null;
@@ -394,6 +395,9 @@ export function CanvasStrip({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastHoverIndexRef = useRef<number | null>(null);
   const hoverAnimationFrameRef = useRef<number | null>(null);
+  const touchPointerRef = useRef<number | null>(null);
+  const touchPickedRef = useRef(false);
+  const touchHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interactionRef = useRef<CanvasStripInteraction>({ hoverIndex: null, hoverProgress: 0 });
   const [interaction, setInteraction] = useState<CanvasStripInteraction>(interactionRef.current);
   const [width, setWidth] = useState(0);
@@ -443,6 +447,7 @@ export function CanvasStrip({
       if (hoverAnimationFrameRef.current != null) {
         cancelAnimationFrame(hoverAnimationFrameRef.current);
       }
+      if (touchHoldTimerRef.current != null) clearTimeout(touchHoldTimerRef.current);
     },
     [],
   );
@@ -487,6 +492,12 @@ export function CanvasStrip({
     draw(ctx, width, height, interaction);
   }, [dpr, draw, height, interaction, redrawKey, visible, width]);
 
+  const clearTouchHoldTimer = () => {
+    if (touchHoldTimerRef.current == null) return;
+    clearTimeout(touchHoldTimerRef.current);
+    touchHoldTimerRef.current = null;
+  };
+
   const handlePointerLeave = () => {
     if (lastHoverIndexRef.current === null) return;
     const previous = lastHoverIndexRef.current;
@@ -495,17 +506,54 @@ export function CanvasStrip({
     onHoverIndex?.(null);
   };
 
-  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (!supportsFineHover(event.pointerType)) {
-      if (lastHoverIndexRef.current !== null) handlePointerLeave();
-      return;
-    }
-    if (!getHoverIndex || width <= 0) return;
-    const next = getHoverIndex(event.nativeEvent.offsetX, width);
+  const selectIndex = (next: number | null) => {
     if (next === lastHoverIndexRef.current) return;
     lastHoverIndexRef.current = next;
     animateHover(next, next == null ? 0 : 1);
     onHoverIndex?.(next);
+  };
+
+  const resolveTouchIndex = (event: PointerEvent<HTMLCanvasElement>): number | null => {
+    if (!getHoverIndex || width <= 0) return null;
+    const rect = event.currentTarget.getBoundingClientRect();
+    return getHoverIndex(event.clientX - rect.left, width);
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (supportsFineHover(event.pointerType)) return;
+    clearTouchHoldTimer();
+    touchPointerRef.current = event.pointerId;
+    touchPickedRef.current = true;
+    selectIndex(resolveTouchIndex(event));
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // 某些浏览器在指针已结束时会抛错，退化为只响应按下位置
+    }
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!supportsFineHover(event.pointerType)) {
+      if (touchPointerRef.current === event.pointerId) selectIndex(resolveTouchIndex(event));
+      return;
+    }
+    if (!getHoverIndex || width <= 0) return;
+    selectIndex(getHoverIndex(event.nativeEvent.offsetX, width));
+  };
+
+  const endTouch = (event: PointerEvent<HTMLCanvasElement>, keep: boolean) => {
+    if (touchPointerRef.current !== event.pointerId) return;
+    touchPointerRef.current = null;
+    if (!keep) {
+      touchPickedRef.current = false;
+      handlePointerLeave();
+      return;
+    }
+    clearTouchHoldTimer();
+    touchHoldTimerRef.current = setTimeout(() => {
+      touchHoldTimerRef.current = null;
+      handlePointerLeave();
+    }, TOUCH_BUCKET_HOLD_MS);
   };
 
   return (
@@ -514,8 +562,20 @@ export function CanvasStrip({
       className={className}
       style={{ width: "100%", height }}
       aria-hidden
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
+      onPointerUp={(event) => endTouch(event, true)}
+      onClick={(event) => {
+        if (!touchPickedRef.current) return;
+        touchPickedRef.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onPointerCancel={(event) => endTouch(event, false)}
+      onPointerLeave={() => {
+        if (touchPointerRef.current != null || touchHoldTimerRef.current != null) return;
+        handlePointerLeave();
+      }}
     />
   );
 }
