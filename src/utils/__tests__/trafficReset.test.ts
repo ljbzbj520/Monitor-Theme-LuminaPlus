@@ -48,4 +48,12 @@ describe("monthly traffic reset from expiry day", () => {
     }
     expect(getTrafficResetDisplay(local(2026, 11, 30), NaN)).toBeNull();
   });
+
+  it("prefers explicit traffic_reset_day over expired_at day", () => {
+    expect(getTrafficResetDisplay(local(2027, 1, 10), local(2026, 12, 31), 1)).toEqual({
+      label: "1天后重置",
+      title: "流量重置日：2027-01-01 · 每月1日重置（不足该日取月末）",
+    });
+    expect(getTrafficResetDisplay(null, local(2026, 12, 31), 1)?.label).toBe("1天后重置");
+  });
 });
