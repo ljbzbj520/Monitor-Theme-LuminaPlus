@@ -2473,6 +2473,11 @@ body::after {
   white-space: nowrap;
 }
 
+.instance-chart-tooltip-row > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .instance-chart-tooltip-row strong {
   color: var(--text-primary);
   font-weight: 650;
@@ -2671,7 +2676,13 @@ body::after {
 
   .instance-chart-tooltip {
     min-width: 126px;
-    max-width: 190px;
+    max-width: min(296px, calc(100% - 16px));
+    padding: 6px 8px;
+  }
+
+  .instance-chart-tooltip-row {
+    gap: 6px;
+    font-size: 10.5px;
   }
 
   .instance-ping-tasks {
