@@ -542,6 +542,15 @@ export function NodeGrid() {
     }
     return map;
   }, [costSummary]);
+  const remainingByUuid = useMemo(() => {
+    const map = new Map<string, number | null>();
+    if (costSummary) {
+      for (const detail of costSummary.details) {
+        map.set(detail.uuid, detail.counted ? detail.remainingCny : null);
+      }
+    }
+    return map;
+  }, [costSummary]);
   const costLoading = costNeeded && rateQuery.isLoading;
   const groupOptions = useMemo(
     () =>
@@ -658,6 +667,7 @@ export function NodeGrid() {
                   uuid={uuid}
                   showTodayTraffic={showTrafficPopover}
                   showCosts={costsVisible}
+                  remainingCny={remainingByUuid.get(uuid) ?? null}
                 />
               ) : (
                 <NodeCard
@@ -668,7 +678,7 @@ export function NodeGrid() {
               )}
             </div>
           )),
-    [costsVisible, orderedUuids, mode, showTrafficPopover],
+    [costsVisible, orderedUuids, mode, remainingByUuid, showTrafficPopover],
   );
   const showGroupTabs =
     themeSettings.isReady && themeSettings.showGroupTabs && groupOptions.length > 0;

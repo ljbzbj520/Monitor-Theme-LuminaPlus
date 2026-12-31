@@ -14,6 +14,7 @@ import {
   MemoryStick,
   Network,
   Unplug,
+  Wallet,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { Flag } from "@/components/ui/Flag";
@@ -115,17 +116,19 @@ function CompactGauge({
 function CompactInfoTile({
   label,
   color,
+  className,
   children,
 }: {
   label: string;
   color: string;
+  className?: string;
   children: ReactNode;
 }) {
   const style = { "--compact-info-color": color } as CSSProperties;
 
   return (
     <div
-      className="compact-node-info-tile"
+      className={clsx("compact-node-info-tile", className)}
       style={style}
       aria-label={label}
     >
@@ -458,6 +461,7 @@ function CompactNodeInfoStrip({
   expire,
   expireColor,
   renewalPrice,
+  remainingCny,
 }: {
   node: CompactNode;
   trafficTrend: { up: TrafficTrendSample[]; down: TrafficTrendSample[] };
@@ -470,9 +474,14 @@ function CompactNodeInfoStrip({
   expire: CompactExpire;
   expireColor: string;
   renewalPrice: string | null;
+  remainingCny: number | null;
 }) {
   const infoTileCount =
     1 + (showTrafficTotal ? 1 : 0) + (showBilling ? 1 : 0) + (showConnections ? 1 : 0);
+  const remainingLabel =
+    remainingCny != null && Number.isFinite(remainingCny)
+      ? `¥${remainingCny >= 100 ? remainingCny.toFixed(0) : remainingCny.toFixed(1)}`
+      : null;
 
   return (
     <div
@@ -501,6 +510,7 @@ function CompactNodeInfoStrip({
         <CompactInfoTile
           label="本月流量"
           color="var(--text-primary)"
+          className="is-traffic-total"
         >
           <CompactInfoRow
             icon={(
@@ -539,6 +549,13 @@ function CompactNodeInfoStrip({
               icon={<CircleDollarSign size={12} strokeWidth={2.2} />}
               value={renewalPrice || "免费"}
               color={renewalPrice ? "var(--text-secondary)" : "var(--text-tertiary)"}
+            />
+          )}
+          {showCosts && remainingLabel && (
+            <CompactInfoRow
+              icon={<Wallet size={12} strokeWidth={2.1} />}
+              value={`剩 ${remainingLabel}`}
+              color="var(--status-warning)"
             />
           )}
         </CompactInfoTile>
@@ -704,10 +721,12 @@ export const CompactNodeCard = memo(function CompactNodeCard({
   uuid,
   showTodayTraffic = true,
   showCosts = true,
+  remainingCny = null,
 }: {
   uuid: string;
   showTodayTraffic?: boolean;
   showCosts?: boolean;
+  remainingCny?: number | null;
 }) {
   const model = useNodeCardModel(uuid, {
     pingBucketCount: HEALTH_BAR_COUNT,
@@ -773,6 +792,7 @@ export const CompactNodeCard = memo(function CompactNodeCard({
         expire={expire}
         expireColor={expireColor}
         renewalPrice={renewalPrice}
+        remainingCny={remainingCny}
       />
       <CompactTrafficBar traffic={traffic} uptimeLabel={uptimeLabel} reset={trafficReset} />
       {multiPingActive ? (

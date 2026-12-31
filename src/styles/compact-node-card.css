@@ -1022,3 +1022,12 @@
   text-overflow: ellipsis;
   max-width: 96px;
 }
+
+/* === 中间「本月流量」格在三行高度内垂直居中并拉开行距，平衡左右三行 === */
+.compact-node-info-tile.is-traffic-total {
+  justify-content: center !important;
+}
+
+.compact-node-info-tile.is-traffic-total .compact-node-info-content {
+  gap: 6px !important;
+}
