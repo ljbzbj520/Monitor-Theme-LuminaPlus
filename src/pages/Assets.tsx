@@ -17,7 +17,12 @@ import {
   getExchangeRates,
 } from "@/utils/cost";
 import { formatBillingCycle } from "@/utils/billing";
-import { getExpireDaysRemaining, LONG_TERM_EXPIRE_DAYS } from "@/utils/format";
+import {
+  getExpireDaysRemaining,
+  LONG_TERM_EXPIRE_DAYS,
+  resolveExpireTimestamp,
+} from "@/utils/format";
+import { recordReturnNode } from "@/utils/returnNode";
 import {
   getRenewalReminders,
 } from "@/utils/renewalReminder";
@@ -30,7 +35,8 @@ type AssetsSortField =
   | "remaining"
   | "premium"
   | "premiumMonthly"
-  | "expiry";
+  | "expiry"
+  | "monthly";
 type AssetsSortDirection = "asc" | "desc";
 
 const NATURAL_DIRECTION: Record<AssetsSortField, AssetsSortDirection> = {
@@ -40,6 +46,7 @@ const NATURAL_DIRECTION: Record<AssetsSortField, AssetsSortDirection> = {
   premium: "desc",
   premiumMonthly: "desc",
   expiry: "asc",
+  monthly: "desc",
 };
 
 const TABLE_COLUMNS: Array<{ field: AssetsSortField; label: string; numeric?: boolean }> = [
@@ -56,6 +63,7 @@ const MOBILE_SORT_OPTIONS: Array<{ field: AssetsSortField; label: string }> = [
   { field: "price", label: "价格" },
   { field: "premium", label: "溢价" },
   { field: "expiry", label: "到期" },
+  { field: "monthly", label: "月/年" },
 ];
 
 const ASSETS_MOBILE_QUERY = "(max-width: 720px)";
@@ -70,6 +78,8 @@ function sortValue(detail: AssetDetail, field: AssetsSortField): number {
       return detail.premiumCny;
     case "premiumMonthly":
       return detail.premiumMonthlyCny;
+    case "monthly":
+      return detail.monthlyCny;
     case "expiry": {
       const days = getExpireDaysRemaining(detail.expiredAt);
       return days == null ? Number.POSITIVE_INFINITY : days;
@@ -77,6 +87,38 @@ function sortValue(detail: AssetDetail, field: AssetsSortField): number {
     default:
       return detail.weight;
   }
+}
+
+function formatExpireDateYmd(expiredAt: string): string | null {
+  const ts = resolveExpireTimestamp(expiredAt);
+  if (ts == null) return null;
+  const days = getExpireDaysRemaining(expiredAt);
+  if (days != null && days > LONG_TERM_EXPIRE_DAYS) return null;
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function billingProgressInfo(detail: AssetDetail) {
+  const days = getExpireDaysRemaining(detail.expiredAt);
+  const dateText = formatExpireDateYmd(detail.expiredAt);
+  if (days == null || days > LONG_TERM_EXPIRE_DAYS || !dateText) {
+    return {
+      dateText: null,
+      daysText: "长期",
+      usedPct: null as number | null,
+      tone: undefined as "critical" | "warning" | undefined,
+    };
+  }
+  const cycleDays = detail.billingCycleDays > 0 ? detail.billingCycleDays : 365;
+  const usedPct = Math.max(0, Math.min(100, ((cycleDays - days) / cycleDays) * 100));
+  const tone: "critical" | "warning" | undefined =
+    days <= 7 ? "critical" : days <= 30 ? "warning" : undefined;
+  const daysText =
+    days < 0 ? `已过期 ${Math.abs(days)} 天` : days === 0 ? "今日到期" : `余 ${days} 天`;
+  return { dateText, daysText, usedPct, tone };
 }
 
 function formatCostExpiry(expiredAt: string) {
@@ -312,6 +354,42 @@ export function Assets() {
                 {renewalReminders.length} 台临期
               </span>
             )}
+            <div className="assets-desktop-tools">
+              <div className="cost-summary-sort-tabs" role="group" aria-label="排序字段">
+                <button
+                  type="button"
+                  className="cost-summary-sort-tab"
+                  data-active={sortField !== "monthly"}
+                  onClick={() => {
+                    if (sortField === "monthly") {
+                      setSortField("weight");
+                      setSortDirection("asc");
+                    }
+                  }}
+                >
+                  明细表
+                </button>
+                <button
+                  type="button"
+                  className="cost-summary-sort-tab"
+                  data-active={sortField === "monthly"}
+                  onClick={() => handleSort("monthly")}
+                >
+                  月/年账单
+                </button>
+              </div>
+              {sortField === "monthly" && (
+                <button
+                  type="button"
+                  className="cost-summary-action is-direction"
+                  onClick={() => setSortDirection((value) => (value === "asc" ? "desc" : "asc"))}
+                  aria-label={sortDirection === "asc" ? "切换为倒序" : "切换为正序"}
+                  title={sortDirection === "asc" ? "正序" : "倒序"}
+                >
+                  {sortDirection === "asc" ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+              )}
+            </div>
             <div className="assets-mobile-tools">
               <div className="cost-summary-sort-tabs" role="group" aria-label="排序字段">
                 {MOBILE_SORT_OPTIONS.map((option) => (
@@ -341,7 +419,91 @@ export function Assets() {
 
           {summary ? (
             <>
-              {!isMobileLayout ? (
+              {sortField === "monthly" ? (
+                <div className="assets-billing-view">
+                  <div className="assets-billing-bar">
+                    <span className="assets-billing-summary">
+                      共 {detailRows.filter((item) => item.counted).length} 台计费 · 月均 {formatCnyMoney(summary.monthlyCny)} · 年计 {formatCnyMoney(summary.totalCny)}
+                    </span>
+                    <button
+                      type="button"
+                      className="assets-billing-sort-pill"
+                      onClick={() => setSortDirection((value) => (value === "asc" ? "desc" : "asc"))}
+                    >
+                      {sortDirection === "desc" ? "月费由高到低" : "月费由低到高"}
+                    </button>
+                  </div>
+                  <div className="assets-billing-list">
+                    {detailRows.map((detail) => {
+                      const info = billingProgressInfo(detail);
+                      const yearlyCny = detail.monthlyCny * 12;
+                      const cycleLabel = detail.counted
+                        ? formatBillingCycle(detail.billingCycleDays)
+                        : detail.note;
+                      return (
+                        <div
+                          key={detail.uuid}
+                          id={`node-${detail.uuid}`}
+                          className="assets-billing-card"
+                          data-counted={detail.counted}
+                          data-renewal-tone={info.tone}
+                          title={detail.name}
+                        >
+                          <div className="assets-billing-row1">
+                            <Link
+                              to={`/instance/${encodeURIComponent(detail.uuid)}`}
+                              className="cost-summary-detail-name"
+                              onClick={() => recordReturnNode(detail.uuid)}
+                            >
+                              <Flag region={detail.region} size={12} />
+                              <span className="cost-summary-detail-title">{detail.name}</span>
+                            </Link>
+                            <div className="assets-billing-prices">
+                              <strong className="assets-billing-monthly">
+                                {detail.counted ? (
+                                  <>
+                                    {formatCnyMoney(detail.monthlyCny)}
+                                    <small>/月</small>
+                                  </>
+                                ) : (
+                                  "—"
+                                )}
+                              </strong>
+                              <span className="assets-billing-yearly">
+                                {detail.counted
+                                  ? `${formatCnyMoney(yearlyCny)}/年`
+                                  : detail.note}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="assets-billing-row2">
+                            <div className="assets-billing-expiry">
+                              {info.dateText && <span>{info.dateText}</span>}
+                              <span className="assets-billing-days" data-tone={info.tone}>
+                                {info.daysText}
+                              </span>
+                            </div>
+                            <div className="assets-billing-right-meta">
+                              {info.usedPct != null && (
+                                <span className="assets-billing-pct">
+                                  {Math.round(info.usedPct)}%
+                                </span>
+                              )}
+                              <span className="cost-summary-price-chip">{cycleLabel}</span>
+                            </div>
+                          </div>
+                          <div className="assets-billing-progress" aria-hidden="true">
+                            <div
+                              className="assets-billing-progress-bar"
+                              style={{ width: `${info.usedPct != null ? info.usedPct.toFixed(1) : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : !isMobileLayout ? (
                 <div className="assets-table-wrap">
                 <table className="assets-table">
                   <thead>

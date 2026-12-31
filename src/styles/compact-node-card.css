@@ -211,6 +211,10 @@
   letter-spacing: -0.02em;
 }
 
+.compact-node-gauge-actual {
+  display: none;
+}
+
 /* 单条分段进度条(原本是 18 个 <span>)。填充是直到 --compact-gauge-fill 的硬停止渐变;
    repeating mask 切出 18 段,段间用 2px 透明缝隔开(缝隙透出卡片表面,与旧网格的 `gap` 一致)。
    周期 = (100% + 2px) / 18,缝隙 = 每个周期的最后 2px。 */
@@ -605,38 +609,236 @@
   }
 }
 
-@media (max-width: 390px) {
+@media (max-width: 720px) {
   .compact-node-card {
-    padding: 12px;
+    padding: 10px 11px;
+    gap: 6px;
+    contain-intrinsic-size: auto 320px;
   }
 
-  .compact-node-vitals {
-    gap: 9px;
+  .compact-node-header {
+    min-height: 24px;
+    gap: 6px;
+  }
+
+  .compact-node-title {
+    font-size: 14px;
+  }
+
+  .compact-node-detail-link {
+    width: 24px;
+    height: 24px;
   }
 
   .compact-node-chip-row {
+    min-height: 20px;
+    max-height: 20px;
     gap: 4px;
+  }
+
+  .compact-node-tag-lane {
+    gap: 4px;
+    max-height: 20px;
+  }
+
+  .compact-node-tag {
+    height: 20px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0 0.45rem;
+    font-size: 10px;
+  }
+
+  .compact-node-subtitle {
+    height: 20px;
+    padding: 0 0.45rem;
+    font-size: 10px;
+  }
+
+  .compact-node-vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 10px;
+    padding-top: 6px;
+  }
+
+  /* 手机端小卡片隐藏磁盘和负载 */
+  .compact-node-gauge[data-metric="disk"],
+  .compact-node-gauge[data-metric="load"] {
+    display: none !important;
+  }
+
+  .compact-node-gauge {
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .compact-node-gauge-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .compact-node-gauge-label {
+    font-size: 10px;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .compact-node-gauge-label svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .compact-node-gauge strong {
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+
+  .compact-node-gauge strong.tabular {
+    min-width: 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+
+  /* 手机端在内存占用百分比前显示实际占用 */
+  .compact-node-gauge-actual {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    letter-spacing: -0.02em;
+    flex-shrink: 1;
+    white-space: nowrap;
+  }
+
+  .compact-node-gauge-track {
+    height: 5px;
   }
 
   .compact-node-info-strip {
-    gap: 5px;
+    border-radius: 8px;
   }
 
   .compact-node-info-tile {
-    min-height: 48px;
-    padding: 6px;
+    min-height: 38px;
+    padding: 4px 6px;
   }
 
   .compact-node-info-row {
-    gap: 4px;
-    font-size: 10.5px;
+    gap: 3px;
+    font-size: 9.5px;
+  }
+
+  .compact-node-info-row svg {
+    width: 10px;
+    height: 10px;
   }
 
   .compact-node-info-row-value {
+    font-size: 10.5px;
+  }
+
+  .compact-node-traffic-pulse {
+    height: 5px;
+    margin-top: -1px;
+  }
+
+  .compact-node-traffic-pulse span {
+    width: 3.5px;
+    height: 3.5px;
+  }
+
+  .compact-node-traffic {
+    padding-top: 6px;
+  }
+
+  .compact-node-traffic-body {
+    row-gap: 3px;
+    grid-template-rows: auto 5px;
+  }
+
+  .compact-node-traffic-body.has-uptime {
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+
+  .compact-node-traffic-label {
+    gap: 4px;
+  }
+
+  .compact-node-traffic-label svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .compact-node-traffic-text {
+    font-size: 10.5px;
+  }
+
+  .compact-node-traffic-reset-num {
     font-size: 11px;
+    padding: 0;
+  }
+
+  .compact-node-traffic-uptime {
+    font-size: 10px;
+  }
+
+  .compact-node-traffic-value {
+    font-size: 10px;
+  }
+
+  .compact-node-traffic > .compact-node-traffic-body > .compact-node-gauge-track {
+    height: 5px;
   }
 
   .compact-node-bottom {
-    gap: 7px;
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  /* 针对多网 Ping 深度紧凑化 */
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-columns {
+    gap: 8px;
+  }
+
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-metric-column {
+    gap: 3px;
+  }
+
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-metric-row {
+    min-height: 0;
+  }
+
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-name-text,
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-name {
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-value {
+    font-size: 10.5px;
+  }
+
+  .compact-node-card .multi-ping-status.is-compact .multi-ping-buckets {
+    height: 6px;
+  }
+
+  .compact-node-card .compact-node-health-head {
+    font-size: 10px;
+  }
+
+  .compact-node-card .compact-node-health-label {
+    font-size: 10px;
+  }
+
+  .compact-node-card .compact-node-health-value {
+    font-size: 10.5px;
+  }
+
+  .compact-node-card .compact-node-health-bar {
+    height: 6px;
   }
 }

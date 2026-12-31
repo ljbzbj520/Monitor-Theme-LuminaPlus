@@ -14,6 +14,7 @@ import {
 import { clsx } from "clsx";
 import { Flag } from "@/components/ui/Flag";
 import { OsLogo } from "@/components/ui/OsLogo";
+import { recordReturnNode } from "@/utils/returnNode";
 import { IpStackBadges } from "./IpStackBadges";
 import { NodeTodayTrafficPopover } from "./NodeTodayTrafficPopover";
 import { HealthBucketTooltip } from "./HealthBucketTooltip";
@@ -51,7 +52,12 @@ function MiniHeader({
   return (
     <header className="mini-node-header">
       <Flag region={node.region} size={14} />
-      <Link to={detailHref} className="mini-node-title" title={node.name}>
+      <Link
+        to={detailHref}
+        className="mini-node-title"
+        title={node.name}
+        onClick={() => recordReturnNode(node.uuid)}
+      >
         {node.name}
       </Link>
       {showTodayTraffic && <NodeTodayTrafficPopover uuid={node.uuid} size={13} />}
@@ -60,6 +66,7 @@ function MiniHeader({
         className="mini-node-os"
         title={detailLabels.title}
         aria-label={detailLabels.ariaLabel}
+        onClick={() => recordReturnNode(node.uuid)}
       >
         <OsLogo value={node.os} size={14} />
       </Link>

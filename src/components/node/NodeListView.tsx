@@ -15,6 +15,7 @@ import { HealthBucketTooltip } from "./HealthBucketTooltip";
 import { SimulatedPingBadge } from "./SimulatedPingBadge";
 import { formatOsLabel, joinTagTitle, nodeDetailLinkLabels } from "./nodeCardShared";
 import { formatHealthBucketTooltip } from "./pingBucketText";
+import { recordReturnNode } from "@/utils/returnNode";
 import type { PingOverviewTaskLoadState } from "@/types/models";
 
 const GAUGE_SEGMENTS = 14;
@@ -286,9 +287,13 @@ const NodeRow = memo(function NodeRow({ uuid, showCosts }: { uuid: string; showC
   return (
     <Link
       to={`/instance/${encodeURIComponent(uuid)}`}
+      id={`node-${uuid}`}
+      data-node-uuid={uuid}
+      style={{ scrollMarginTop: "24px", scrollMarginBottom: "24px" }}
       className={clsx("node-list-row", isOffline && "is-offline")}
       title={detailLabels.title}
       aria-label={rowLabel}
+      onClick={() => recordReturnNode(uuid)}
     >
       <div className="node-list-cell node-list-node">
         <div className="node-list-node-text">

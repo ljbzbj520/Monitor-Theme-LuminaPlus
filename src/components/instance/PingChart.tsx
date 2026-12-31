@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import UplotReact from "uplot-react";
 import type uPlot from "uplot";
-import { Eye, EyeOff, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { usePingRecords } from "@/hooks/useRecords";
 import { InstancePanel, InstanceChartLoading } from "./InstancePanel";
 import {
@@ -104,6 +104,83 @@ const MAX_RENDER_POINTS = 160;
 const SMOOTH_WINDOW_POINTS = 1;
 const SMOOTH_WINDOW_POINTS_PEAK = 13;
 
+const PING_YRANGE_STORAGE_KEY = "monitor-luminaplus:ping-yrange";
+
+interface StoredYRange {
+  min: number | null;
+  max: number | null;
+}
+
+function readStoredYRange(): StoredYRange {
+  try {
+    const raw = window.localStorage.getItem(PING_YRANGE_STORAGE_KEY);
+    if (!raw) return { min: null, max: null };
+    const parsed = JSON.parse(raw);
+    return {
+      min:
+        typeof parsed.min === "number" && Number.isFinite(parsed.min) && parsed.min >= 0
+          ? parsed.min
+          : null,
+      max:
+        typeof parsed.max === "number" && Number.isFinite(parsed.max) && parsed.max > 0
+          ? parsed.max
+          : null,
+    };
+  } catch {
+    return { min: null, max: null };
+  }
+}
+
+function writeStoredYRange(range: StoredYRange): void {
+  try {
+    if (range.min == null && range.max == null) {
+      window.localStorage.removeItem(PING_YRANGE_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(PING_YRANGE_STORAGE_KEY, JSON.stringify(range));
+    }
+  } catch {
+    // 忽略 localStorage 不可用异常
+  }
+}
+
+export function resolvePingYRange({
+  autoMin,
+  autoMax,
+  customMin,
+  customMax,
+}: {
+  autoMin: number;
+  autoMax: number;
+  customMin?: number | null;
+  customMax?: number | null;
+}): [number, number] {
+  let min = autoMin;
+  let max = autoMax;
+  if (max === Number.NEGATIVE_INFINITY || max <= 0) max = 100;
+  if (min === Number.POSITIVE_INFINITY) min = 0;
+
+  const delta = max - min;
+  const span = Math.max(15, delta);
+  const padding = Math.max(3, span * 0.15);
+
+  let yMin = min - padding;
+  if (min <= 25 || yMin <= 0) {
+    yMin = 0;
+  } else {
+    yMin = Math.max(0, Math.floor(yMin / 5) * 5);
+  }
+
+  let yMax = max + Math.max(5, padding);
+  yMax = Math.ceil(yMax / 5) * 5;
+  if (yMax <= yMin) yMax = yMin + 20;
+
+  const finalMin = customMin != null ? Math.max(0, customMin) : yMin;
+  let finalMax = customMax != null ? Math.max(finalMin + 5, customMax) : yMax;
+  if (finalMax <= finalMin) finalMax = finalMin + 20;
+
+  return [finalMin, finalMax];
+}
+
 export function PingChart({
   uuid,
   hours,
@@ -138,6 +215,41 @@ export function PingChart({
   const [chartMetric, setChartMetric] = useState<"latency" | "loss">("latency");
   const [connectNulls, setConnectNulls] = useState(false);
   const [cutPeak, setCutPeak] = useState(false);
+  const [customYRange, setCustomYRange] = useState<StoredYRange>(() => readStoredYRange());
+  const [isYRangeOpen, setIsYRangeOpen] = useState(false);
+  const [minInput, setMinInput] = useState<string>(() =>
+    customYRange.min != null ? String(customYRange.min) : "",
+  );
+  const [maxInput, setMaxInput] = useState<string>(() =>
+    customYRange.max != null ? String(customYRange.max) : "",
+  );
+
+  const hasCustomYRange = customYRange.min != null || customYRange.max != null;
+
+  const applyRange = (min: number | null, max: number | null) => {
+    const next = { min, max };
+    setCustomYRange(next);
+    writeStoredYRange(next);
+    setMinInput(min != null ? String(min) : "");
+    setMaxInput(max != null ? String(max) : "");
+  };
+
+  const handleApplyCustom = () => {
+    const parsedMin = minInput.trim() !== "" ? Number(minInput.trim()) : null;
+    const parsedMax = maxInput.trim() !== "" ? Number(maxInput.trim()) : null;
+
+    const validMin =
+      parsedMin != null && Number.isFinite(parsedMin) && parsedMin >= 0 ? parsedMin : null;
+    let validMax =
+      parsedMax != null && Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : null;
+
+    if (validMin != null && validMax != null && validMax <= validMin) {
+      validMax = validMin + 20;
+      setMaxInput(String(validMax));
+    }
+
+    applyRange(validMin, validMax);
+  };
   const chartRef = useRef<uPlot.AlignedData>([[]]);
   const [tooltip, setTooltip] = useState<ChartTooltipState>({
     show: false,
@@ -333,14 +445,13 @@ export function PingChart({
       if (max <= 50) return [0, 50];
       return [0, 100];
     }
-    if (min === Number.POSITIVE_INFINITY) return [0, 100];
-    if (min === max) {
-      const pad = Math.max(5, min * 0.1);
-      return [Math.max(0, min - pad), max + pad];
-    }
-    const pad = Math.max(5, (max - min) * 0.12);
-    return [Math.max(0, min - pad), max + pad];
-  }, [chart, chartMetric, tasks, visibleTaskIds]);
+    return resolvePingYRange({
+      autoMin: min,
+      autoMax: max,
+      customMin: customYRange.min,
+      customMax: customYRange.max,
+    });
+  }, [chart, chartMetric, customYRange.max, customYRange.min, tasks, visibleTaskIds]);
 
   const baseOptions = useMemo<Omit<uPlot.Options, "width" | "height"> | null>(() => {
     if (!chart) return null;
@@ -586,6 +697,20 @@ export function PingChart({
           onToggle={() => setConnectNulls((value) => !value)}
           title="关闭：如实显示中断/丢包断点；开启：跨过所有空缺连成完整曲线（更好看，但看不出掉线）。注：偶尔漏一两次采样的小空缺始终自动桥接，不受此开关影响。"
         />
+        {chartMetric === "latency" && (
+          <button
+            type="button"
+            className="instance-toggle-button"
+            data-active={hasCustomYRange ? "true" : isYRangeOpen ? "true" : "false"}
+            onClick={() => setIsYRangeOpen((prev) => !prev)}
+            title="手动设置纵坐标最高值和最低值，防止突发尖峰压扁曲线"
+          >
+            <SlidersHorizontal size={14} aria-hidden />
+            {hasCustomYRange
+              ? `量程: ${customYRange.min ?? 0}~${customYRange.max ?? "自动"}ms`
+              : "纵轴量程"}
+          </button>
+        )}
         <button type="button" className="instance-toggle-button" onClick={toggleAll}>
           {hiddenTasks.size === 0 ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
           {hiddenTasks.size === 0 ? "隐藏全部" : "显示全部"}
@@ -601,6 +726,86 @@ export function PingChart({
           {isFetching ? "刷新中" : isError ? "刷新失败，重试" : "刷新"}
         </button>
       </div>
+
+      {chartMetric === "latency" && isYRangeOpen && (
+        <div className="instance-yrange-panel">
+          <div className="instance-yrange-row">
+            <span className="instance-yrange-title">快速上限：</span>
+            <div className="instance-yrange-presets">
+              <button
+                type="button"
+                className={`instance-yrange-chip ${!hasCustomYRange ? "is-active" : ""}`}
+                onClick={() => applyRange(null, null)}
+              >
+                自动
+              </button>
+              {[30, 50, 100, 150, 200, 300, 500].map((presetMax) => {
+                const active = customYRange.min === 0 && customYRange.max === presetMax;
+                return (
+                  <button
+                    key={presetMax}
+                    type="button"
+                    className={`instance-yrange-chip ${active ? "is-active" : ""}`}
+                    onClick={() => applyRange(0, presetMax)}
+                  >
+                    {presetMax} ms
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="instance-yrange-row instance-yrange-custom-row">
+            <span className="instance-yrange-title">精确范围：</span>
+            <div className="instance-yrange-inputs">
+              <label className="instance-yrange-field">
+                <span className="instance-yrange-field-desc">最低</span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="0 (自动)"
+                  value={minInput}
+                  onChange={(e) => setMinInput(e.target.value)}
+                  className="instance-yrange-input"
+                />
+                <span className="instance-yrange-unit">ms</span>
+              </label>
+              <span className="instance-yrange-sep">至</span>
+              <label className="instance-yrange-field">
+                <span className="instance-yrange-field-desc">最高</span>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="自动"
+                  value={maxInput}
+                  onChange={(e) => setMaxInput(e.target.value)}
+                  className="instance-yrange-input"
+                />
+                <span className="instance-yrange-unit">ms</span>
+              </label>
+              <button
+                type="button"
+                className="instance-yrange-btn is-primary"
+                onClick={handleApplyCustom}
+              >
+                确定
+              </button>
+              {hasCustomYRange && (
+                <button
+                  type="button"
+                  className="instance-yrange-btn is-reset"
+                  onClick={() => applyRange(null, null)}
+                >
+                  恢复自动
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="instance-yrange-tip">
+            手动限制最高值（如 100 ms）后，超出上限的高毛刺将被顶部截断，日常 30~50 ms 的轻微波动将被放大展示。
+          </p>
+        </div>
+      )}
 
       <div className="instance-ping-tasks">
         {taskStats.map((task) => {

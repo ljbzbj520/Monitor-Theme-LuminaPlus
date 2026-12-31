@@ -1,7 +1,8 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import "uplot/dist/uPlot.min.css";
+import { recordReturnNode } from "@/utils/returnNode";
 import { InstanceDetails } from "@/components/instance/InstanceDetails";
 import { PingChart } from "@/components/instance/PingChart";
 import { LoadChart } from "@/components/instance/LoadChart";
@@ -14,7 +15,7 @@ import { usePublicConfig } from "@/hooks/usePublicConfig";
 import { useNodeMeta, useNodeStoreStatus } from "@/hooks/useNode";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 
-const DEFAULT_PING_HOURS = 4;
+const DEFAULT_PING_HOURS = 1;
 type TimeRangeOption = ReturnType<typeof buildLoadTimeRangeOptions>[number];
 
 function RangeSelector({
@@ -45,14 +46,32 @@ function RangeSelector({
 
 export function Instance() {
   const { uuid } = useParams<{ uuid: string }>();
+  const navigate = useNavigate();
   const { data: config } = usePublicConfig();
   const themeSettings = useThemeSettings();
   const meta = useNodeMeta(uuid ?? "");
   const storeStatus = useNodeStoreStatus(Boolean(uuid));
-  const [chartType, setChartType] = useState<"load" | "ping">("load");
+  const [chartType, setChartType] = useState<"load" | "ping">("ping");
   const [loadHours, setLoadHours] = useState(0);
   const [pingHours, setPingHours] = useState(DEFAULT_PING_HOURS);
   const chartControlsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (uuid) {
+      recordReturnNode(uuid);
+    }
+  }, [uuid]);
+
+  const handleBack = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      if (uuid) {
+        recordReturnNode(uuid);
+      }
+      navigate("/");
+    },
+    [navigate, uuid],
+  );
 
   const metricRetentionHours =
     config?.metric_retention_days && config.metric_retention_days > 0
@@ -112,7 +131,7 @@ export function Instance() {
         : null;
     return (
       <div className="flex flex-col gap-5 py-2">
-        <Link to="/" className="instance-page-back">
+        <Link to="/" onClick={handleBack} className="instance-page-back">
           <ChevronLeft size={14} />
           返回
         </Link>
@@ -136,6 +155,7 @@ export function Instance() {
     <div className="flex flex-col gap-5 py-2">
       <Link
         to="/"
+        onClick={handleBack}
         className="instance-page-back"
       >
         <ChevronLeft size={14} />

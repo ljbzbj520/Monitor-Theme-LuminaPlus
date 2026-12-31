@@ -227,13 +227,21 @@ body::after {
   transform: scale(0.96);
 }
 
-/* 普通页面只处理页面边距与 iOS PWA 安全区，不为首页专属悬浮卡留空。 */
+/* 普通页面只处理页面边距；普通浏览器模式下固定顶距，避免不同 Android/第三方浏览器
+   误将系统状态栏高度计入 env(safe-area-inset-top) 造成顶部巨大留白；
+   仅在独立 PWA / 全屏模式 (standalone / fullscreen) 下才追加状态栏安全区。 */
 .app-main {
   --app-gutter: 0.75rem;
   position: relative;
   padding-left: max(var(--app-gutter), env(safe-area-inset-left, 0px));
   padding-right: max(var(--app-gutter), env(safe-area-inset-right, 0px));
-  padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+  padding-top: 1.25rem;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-main {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+  }
 }
 
 /* iOS 主屏独立模式没有浏览器刷新入口；仅在下拉手势发生时露出，不占页面布局。 */
@@ -2564,4 +2572,314 @@ body::after {
     gap: 6px;
   }
 
+}
+
+/* Ping 图表纵坐标自定义量程面板 */
+.instance-yrange-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-sunken) 70%, var(--surface-elev) 30%);
+  animation: yrange-panel-in 150ms ease-out;
+}
+
+@keyframes yrange-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.instance-yrange-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.instance-yrange-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.instance-yrange-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.instance-yrange-chip {
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elev);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.instance-yrange-chip:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.instance-yrange-chip.is-active {
+  background: color-mix(in srgb, var(--progress-cpu) 15%, transparent);
+  border-color: color-mix(in srgb, var(--progress-cpu) 65%, transparent);
+  color: var(--progress-cpu);
+}
+
+.instance-yrange-inputs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.instance-yrange-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-elev);
+}
+
+.instance-yrange-field-desc {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+
+.instance-yrange-input {
+  width: 58px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 0;
+  outline: none;
+  text-align: center;
+}
+
+.instance-yrange-input::-webkit-outer-spin-button,
+.instance-yrange-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.instance-yrange-unit {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+
+.instance-yrange-sep {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.instance-yrange-btn {
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+  border: 1px solid transparent;
+}
+
+.instance-yrange-btn.is-primary {
+  background: var(--progress-cpu);
+  color: #fff;
+}
+
+.instance-yrange-btn.is-primary:hover {
+  filter: brightness(1.1);
+}
+
+.instance-yrange-btn.is-reset {
+  background: transparent;
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.instance-yrange-btn.is-reset:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.instance-yrange-tip {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  line-height: 1.4;
+}
+
+.instance-ping-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 丢包色带：左槽位宽度由 JS 传入，与主图 Y 轴刻度同宽，保证横轴逐像素对齐 */
+.ping-loss-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 10px 0 0;
+}
+
+/* 与主图 uPlot 游标同款的虚线，纵向贯穿整条色带。
+   向下多伸 10px 跨过 uPlot 的顶部内边距（options.padding 的第一个值），
+   与主图那根游标接成一条完整的线 */
+.ping-loss-cursor {
+  position: absolute;
+  top: 0;
+  bottom: -10px;
+  width: 0;
+  border-right: 1px dashed #607d8b;
+  pointer-events: none;
+}
+
+/* 色带紧贴图表：中间留白会把游标虚线切成两截 */
+.ping-loss-strip + .instance-uplot-wrap.is-large {
+  margin-top: 0;
+}
+
+.ping-loss-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  /* 行高与标签字号解耦：否则调一次字号就把整条色带的疏密也改了 */
+  height: 10px;
+}
+
+.ping-loss-label {
+  flex: none;
+  box-sizing: border-box;
+  padding-right: 8px;
+  font-size: 8px;
+  /* 行高压到 1：默认 1.5 的行盒比 6px 的色带高得多，行距看着全是文字撑出来的 */
+  line-height: 1;
+  color: var(--text-secondary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ping-loss-row canvas {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+}
+
+.instance-ping-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-elev) 92%, transparent);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  transition: opacity 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.instance-ping-task-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.instance-ping-task-name {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.instance-ping-task-primary {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.instance-ping-task-loss {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.instance-ping-task[data-visible="false"] {
+  opacity: 0.4;
+}
+
+.instance-empty {
+  display: flex;
+  min-height: 140px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+/* 图表加载态:居中转圈 + 文案,明确告诉用户在加载而非卡死。 */
+.instance-chart-loading {
+  display: flex;
+  min-height: 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+/* === 移动端紧凑化浮标与详情页精简 === */
+@media (max-width: 640px) {
+  .floating-controls {
+    top: -14px;
+  }
+
+  .floating-controls-row,
+  .floating-controls-actions,
+  .floating-controls .floating-controls-appearance {
+    gap: 6px;
+  }
+
+  .floating-controls-actions .control-button,
+  .floating-controls-trigger {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .floating-controls-trigger svg {
+    width: 14px;
+    height: 14px;
+  }
 }
