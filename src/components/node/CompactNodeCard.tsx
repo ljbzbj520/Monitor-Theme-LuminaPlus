@@ -332,12 +332,17 @@ function CompactNodeHeader({
   node,
   osName,
   showTodayTraffic,
+  subtitle,
+  tags,
 }: {
   node: CompactNode;
   osName: string;
   showTodayTraffic: boolean;
+  subtitle: string;
+  tags: CompactTag[];
 }) {
   const detailLabels = nodeDetailLinkLabels(node.name, osName);
+  const tagTitle = joinTagTitle(tags);
   return (
     <header className="compact-node-header">
       <div className="compact-node-title-wrap">
@@ -352,6 +357,24 @@ function CompactNodeHeader({
             {node.name}
           </Link>
           <IpStackBadges ipv4={node.ipv4} ipv6={node.ipv6} />
+          {subtitle && (
+            <span className="compact-node-subtitle" title={subtitle}>
+              {subtitle}
+            </span>
+          )}
+          {tags.length > 0 && (
+            <div className="compact-node-header-tags" title={tagTitle}>
+              {tags.map((tag, index) => (
+                <span
+                  key={`${tag.label}-${index}`}
+                  className="compact-node-tag"
+                  data-tag={tag.color}
+                >
+                  {tag.label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <div className="compact-node-actions">
@@ -369,42 +392,6 @@ function CompactNodeHeader({
         </Link>
       </div>
     </header>
-  );
-}
-
-function CompactNodeChips({
-  subtitle,
-  tags,
-}: {
-  subtitle: string;
-  tags: CompactTag[];
-}) {
-  if (!subtitle && tags.length === 0) return null;
-  // 完整 tag 列表挂在 lane 的 tooltip 上;chip 不带自己的 title,hover 会穿透到 lane 上 ——
-  // 被裁剪 lane 折行挤出去的 tag 就靠这个保持可见,不用显示"+N"角标。
-  const tagTitle = joinTagTitle(tags);
-
-  return (
-    <div className="compact-node-chip-row">
-      {subtitle && (
-        <span className="compact-node-subtitle" title={subtitle}>
-          {subtitle}
-        </span>
-      )}
-      {tags.length > 0 && (
-        <div className="compact-node-tag-lane" title={tagTitle}>
-          {tags.map((tag, index) => (
-            <span
-              key={`${tag.label}-${index}`}
-              className="compact-node-tag"
-              data-tag={tag.color}
-            >
-              {tag.label}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -770,8 +757,9 @@ export const CompactNodeCard = memo(function CompactNodeCard({
         node={node}
         osName={osName}
         showTodayTraffic={showTodayTraffic}
+        subtitle={subtitle}
+        tags={footerTags}
       />
-      <CompactNodeChips subtitle={subtitle} tags={footerTags} />
       <CompactNodeVitals node={node} loadFraction={loadFraction} />
       <CompactNodeInfoStrip
         node={node}

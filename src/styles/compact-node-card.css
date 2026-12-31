@@ -997,3 +997,28 @@
   min-width: 72px;
   margin-top: 2px;
 }
+
+/* === 标题行内联公开备注与标签（与 V4/V6 同高同排） === */
+.compact-node-header-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  flex-shrink: 1;
+}
+
+.compact-node-title-row .compact-node-tag,
+.compact-node-title-row .compact-node-subtitle {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  line-height: 1;
+  border-radius: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+}
