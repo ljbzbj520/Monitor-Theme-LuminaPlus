@@ -25,9 +25,11 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
 export function InstanceDetails({
   uuid,
   onNodeReady,
+  backLink,
 }: {
   uuid: string;
   onNodeReady?: () => (() => void) | void;
+  backLink?: ReactNode;
 }) {
   const now = useMinuteClock();
   const meta = useNodeMeta(uuid);
@@ -61,6 +63,7 @@ export function InstanceDetails({
   return (
     <InstancePanel
       title={panelTitle}
+      titlePrefix={backLink}
       titleAction={<InstanceSwitcher currentUuid={uuid} />}
       description={
         isOnline ? undefined : "节点当前离线，以下展示最近一次上报的缓存数据。"

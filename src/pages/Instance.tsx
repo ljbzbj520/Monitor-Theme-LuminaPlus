@@ -152,16 +152,21 @@ export function Instance() {
   }
 
   return (
-    <div className="instance-page-container flex flex-col gap-5 py-2">
-      <Link
-        to="/"
-        onClick={handleBack}
-        className="instance-page-back"
-      >
-        <ChevronLeft size={14} />
-        返回
-      </Link>
-      <InstanceDetails uuid={uuid} onNodeReady={alignCharts} />
+    <div className="instance-page-container flex flex-col gap-2.5">
+      <InstanceDetails
+        uuid={uuid}
+        onNodeReady={alignCharts}
+        backLink={
+          <Link
+            to="/"
+            onClick={handleBack}
+            className="instance-page-back is-inline"
+          >
+            <ChevronLeft size={14} />
+            返回
+          </Link>
+        }
+      />
       <div ref={chartControlsRef} className="instance-chart-controls">
         <div className="instance-segmented">
           <button

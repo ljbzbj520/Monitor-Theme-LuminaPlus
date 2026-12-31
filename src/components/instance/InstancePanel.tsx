@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/Spinner";
 export function InstancePanel({
   title,
   kicker,
+  titlePrefix,
   titleAction,
   description,
   aside,
@@ -13,6 +14,7 @@ export function InstancePanel({
 }: {
   title: string;
   kicker?: ReactNode;
+  titlePrefix?: ReactNode;
   titleAction?: ReactNode;
   description?: ReactNode;
   aside?: ReactNode;
@@ -25,6 +27,7 @@ export function InstancePanel({
         <div className="instance-panel-headings">
           {kicker != null && <span className="instance-panel-kicker">{kicker}</span>}
           <div className="instance-panel-title-row">
+            {titlePrefix}
             <h2 className="instance-panel-title">{title}</h2>
             {titleAction}
           </div>
