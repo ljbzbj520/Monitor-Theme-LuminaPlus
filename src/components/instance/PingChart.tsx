@@ -906,23 +906,41 @@ export function PingChart({
         })}
       </div>
 
-      <div ref={chartSizeRef} className="instance-uplot-wrap is-large">
-        {chart && options && visibleTasks.length > 0 ? (
-          <>
-            <UplotReact
-              key={`${uuid}-${hours}-${chartMetric}-${cutPeak ? "smooth" : "raw"}-${connectNulls ? "span" : "gap"}`}
-              options={options}
-              data={chart}
-            />
-            <ChartTooltip tooltip={tooltip} />
-          </>
-        ) : (
-          <div className="instance-empty">当前已隐藏全部线路，点击上方按钮可恢复显示</div>
+      <div className="instance-ping-chart-row">
+        {chart && visibleTasks.length > 0 && chartMetric === "latency" && (
+          <RangeSlider
+            label="纵轴"
+            orientation="vertical"
+            min={0}
+            max={ySliderMax}
+            valueStart={customYRange.min ?? (yRange[0] ?? 0)}
+            valueEnd={customYRange.max ?? (yRange[1] ?? ySliderMax)}
+            minSpan={5}
+            step={1}
+            formatValue={(v) => `${Math.round(v)}`}
+            isModified={hasCustomYRange}
+            onChange={(s, e) => applyRange(Math.round(s), Math.round(e))}
+            onReset={() => applyRange(null, null)}
+          />
         )}
+        <div ref={chartSizeRef} className="instance-uplot-wrap is-large">
+          {chart && options && visibleTasks.length > 0 ? (
+            <>
+              <UplotReact
+                key={`${uuid}-${hours}-${chartMetric}-${cutPeak ? "smooth" : "raw"}-${connectNulls ? "span" : "gap"}`}
+                options={options}
+                data={chart}
+              />
+              <ChartTooltip tooltip={tooltip} />
+            </>
+          ) : (
+            <div className="instance-empty">当前已隐藏全部线路，点击上方按钮可恢复显示</div>
+          )}
+        </div>
       </div>
 
       {chart && visibleTasks.length > 0 && fullXRange && (
-        <div className="instance-axis-sliders">
+        <div className={`instance-axis-sliders ${chartMetric === "latency" ? "has-vslider" : ""}`}>
           <RangeSlider
             label="时间"
             min={fullXRange[0]}
@@ -942,21 +960,6 @@ export function PingChart({
             }}
             onReset={() => setXZoom(null)}
           />
-          {chartMetric === "latency" && (
-            <RangeSlider
-              label="纵轴"
-              min={0}
-              max={ySliderMax}
-              valueStart={customYRange.min ?? (yRange[0] ?? 0)}
-              valueEnd={customYRange.max ?? (yRange[1] ?? ySliderMax)}
-              minSpan={5}
-              step={1}
-              formatValue={(v) => `${Math.round(v)} ms`}
-              isModified={hasCustomYRange}
-              onChange={(s, e) => applyRange(Math.round(s), Math.round(e))}
-              onReset={() => applyRange(null, null)}
-            />
-          )}
         </div>
       )}
     </InstancePanel>
