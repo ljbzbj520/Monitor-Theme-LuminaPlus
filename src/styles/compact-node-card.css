@@ -842,3 +842,41 @@
     height: 6px;
   }
 }
+
+/* 桌面端小卡片流量标签与重置天数橙黄高亮（与 CFSM-Theme-LuminaPlus 对齐） */
+.compact-node-traffic-label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.compact-node-traffic-label svg {
+  flex: 0 0 auto;
+  color: var(--compact-gauge-color);
+}
+
+.compact-node-traffic-text {
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-node-traffic-reset-num {
+  color: var(--status-warning);
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 0 1px;
+}
+
+.compact-node-traffic-body.has-uptime > .compact-node-traffic-label {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+}
