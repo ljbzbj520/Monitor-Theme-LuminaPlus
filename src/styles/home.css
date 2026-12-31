@@ -805,9 +805,9 @@
    chip 的悬停/选中态与分组 tab、费用抽屉排序 tab 共用同一组样式。 */
 .home-region-bar {
   margin-bottom: 10px;
-  padding: 5px 8px;
+  padding: 6px 9px;
   border: 1px solid color-mix(in srgb, var(--border-strong) 54%, transparent);
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--surface-a);
   box-shadow:
     0 14px 30px -26px rgba(0, 0, 0, 0.5),
@@ -824,11 +824,11 @@
 .home-region-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 26px;
-  padding: 0 8px;
+  gap: 5.5px;
+  min-height: 29px;
+  padding: 0 9px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
@@ -1235,9 +1235,9 @@
   }
 
   .home-region-bar {
-    margin-bottom: 6px;
-    padding: 4px 5px;
-    border-radius: 10px;
+    margin-bottom: 7px;
+    padding: 6px;
+    border-radius: 11px;
     overflow: hidden;
     box-sizing: border-box;
   }
@@ -1245,7 +1245,7 @@
   .home-region-chips {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    gap: 5px;
     width: 100%;
     box-sizing: border-box;
   }
@@ -1254,33 +1254,33 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    min-height: 23px;
-    padding: 0 4px;
-    border-radius: 7px;
-    font-size: 10.5px;
-    gap: 3.5px;
+    min-height: 27px;
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 11px;
+    gap: 4.5px;
     justify-content: center;
     overflow: hidden;
   }
 
   .home-region-chip img,
   .home-region-chip [role="img"] {
-    width: 15px !important;
-    height: 11px !important;
+    width: 17px !important;
+    height: 12px !important;
     flex-shrink: 0;
   }
 
   .home-region-chip-code {
-    font-size: 10.5px;
+    font-size: 11px;
     flex-shrink: 0;
   }
 
   .home-region-chip-count {
-    min-width: 14px;
-    height: 14px;
-    padding: 0 3px;
-    border-radius: 4px;
-    font-size: 9px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3.5px;
+    border-radius: 5px;
+    font-size: 9.5px;
     flex-shrink: 0;
   }
 }
