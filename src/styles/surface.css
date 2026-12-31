@@ -2430,6 +2430,10 @@ body::after {
   }
 }
 
+.instance-uplot-wrap .u-over {
+  touch-action: pan-y;
+}
+
 .instance-chart-tooltip {
   position: absolute;
   z-index: 5;

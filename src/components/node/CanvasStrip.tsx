@@ -462,9 +462,14 @@ export function CanvasStrip({
 
     const unsubscribeWidth = subscribeToWidth(canvas, updateWidth);
     const unsubscribeVisibility = subscribeToVisibility(canvas, setVisible);
-    // 仅旧浏览器的 observer 回退需要主动测量；现代浏览器的首帧不被同步布局读取阻塞。
-    if (typeof ResizeObserver === "undefined") {
-      updateWidth(normalizeWidth(canvas.getBoundingClientRect().width));
+    // 首帧同步补一次测量，避免 ResizeObserver / IntersectionObserver 异步回调未派发时留下空白柱。
+    const rect = canvas.getBoundingClientRect();
+    updateWidth(normalizeWidth(rect.width));
+    if (typeof IntersectionObserver !== "undefined") {
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      if (rect.bottom >= -160 && rect.top <= viewportHeight + 160) {
+        setVisible(true);
+      }
     }
     return () => {
       unsubscribeWidth();

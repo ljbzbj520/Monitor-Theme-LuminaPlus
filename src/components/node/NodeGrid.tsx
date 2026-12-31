@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleDollarSign } from "lucide-react";
-import { Flag } from "@/components/ui/Flag";
 import { useAuth } from "@/hooks/useAuth";
+import { useDragReorder } from "@/hooks/useDragReorder";
+import { saveThemeSettings } from "@/services/api";
+import type { PublicConfig } from "@/types/models";
 import {
   useAllNodeMeta,
   useHomeNodeSummaries,
@@ -28,8 +30,8 @@ import {
   getHomeRegionOptions,
   HOME_ALL_GROUP,
   HOME_ALL_REGION,
+  mergeHomeRegionOrder,
   sortHomeGroupOptions,
-  type HomeRegionOption,
 } from "@/utils/homeNodes";
 import { getDisplayRegionCode } from "@/utils/geo";
 import { useHomeSort } from "@/hooks/useHomeSort";
@@ -57,6 +59,7 @@ import { CompactNodeCard } from "./CompactNodeCard";
 import { MiniNodeCard } from "./MiniNodeCard";
 import { NodeCard } from "./NodeCard";
 import { NodeListView } from "./NodeListView";
+import { RegionTabs } from "./RegionTabs";
 import { RenewalReminder } from "./RenewalReminder";
 import { canViewCosts, type NodeViewMode } from "@/utils/themeSettings";
 import type { RenewalReminderSource } from "@/utils/renewalReminder";
@@ -309,13 +312,24 @@ function GroupTabs({
   groups,
   selectedGroup,
   onSelectGroup,
+  onReorder,
 }: {
   groups: string[];
   selectedGroup: string;
   onSelectGroup: (group: string) => void;
+  onReorder?: (groups: string[]) => void;
 }) {
+  const { containerRef, order, draggingCode, itemRef, itemHandlers, shouldIgnoreClick } =
+    useDragReorder({ codes: groups, onReorder, axis: "x" });
+
   return (
-    <div className="home-group-tabs" role="group" aria-label="节点分组">
+    <div
+      ref={containerRef}
+      className="home-group-tabs"
+      role="group"
+      aria-label="节点分组"
+      data-reordering={draggingCode ? "true" : undefined}
+    >
       <button
         type="button"
         aria-pressed={selectedGroup === HOME_ALL_GROUP}
@@ -324,56 +338,26 @@ function GroupTabs({
       >
         全部
       </button>
-      {groups.map((group) => (
+      {order.map((group) => (
         <button
           key={group}
+          ref={itemRef(group)}
           type="button"
+          className={onReorder ? "home-group-tab-draggable" : undefined}
           aria-pressed={selectedGroup === group}
           data-active={selectedGroup === group ? "true" : "false"}
-          onClick={() => onSelectGroup(group)}
+          data-dragging={draggingCode === group ? "true" : undefined}
+          {...itemHandlers(group)}
+          onClick={() => {
+            if (shouldIgnoreClick()) return;
+            onSelectGroup(group);
+          }}
           title={group}
         >
           {group}
         </button>
       ))}
     </div>
-  );
-}
-
-// 地区筛选栏:按国旗聚合节点,点击某地区只看该地区;再点一次(或点已选中项)回到全部。
-// 与分组栏是两条独立筛选,可叠加(先分组、后地区)。
-function RegionTabs({
-  regions,
-  selectedRegion,
-  onSelectRegion,
-}: {
-  regions: HomeRegionOption[];
-  selectedRegion: string;
-  onSelectRegion: (region: string) => void;
-}) {
-  return (
-    <section className="home-region-bar" aria-label="地区筛选">
-      <div className="home-region-chips" role="group">
-        {regions.map(({ code, count }) => {
-          const active = selectedRegion === code;
-          return (
-            <button
-              key={code}
-              type="button"
-              className="home-region-chip"
-              data-active={active ? "true" : "false"}
-              aria-pressed={active}
-              onClick={() => onSelectRegion(active ? HOME_ALL_REGION : code)}
-              title={code}
-            >
-              <Flag region={code} size={14} />
-              <span className="home-region-chip-code">{code}</span>
-              <span className="home-region-chip-count">{count}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 
@@ -575,6 +559,46 @@ export function NodeGrid() {
         themeSettings.isReady ? themeSettings.homeRegionOrder : [],
       ),
     [groupFilteredNodes, themeSettings.homeRegionOrder, themeSettings.isReady],
+  );
+  const persistOrderPatch = useCallback(
+    (patch: Record<string, unknown>) => {
+      if (me?.logged_in !== true) return;
+      const nextSettings = {
+        ...(publicConfig?.theme_settings ?? {}),
+        ...patch,
+      };
+      queryClient.setQueryData<PublicConfig>(["public"], (prev) =>
+        prev ? { ...prev, theme_settings: nextSettings } : prev,
+      );
+      void saveThemeSettings(publicConfig?.theme || "LuminaPlus", nextSettings).catch(() => {
+        void queryClient.invalidateQueries({ queryKey: ["public"] });
+      });
+    },
+    [me?.logged_in, publicConfig?.theme, publicConfig?.theme_settings, queryClient],
+  );
+
+  const handleReorderGroups = useCallback(
+    (visibleAfter: string[]) => {
+      const merged = mergeHomeRegionOrder(
+        themeSettings.isReady ? themeSettings.homeGroupOrder : [],
+        groupOptions,
+        visibleAfter,
+      );
+      persistOrderPatch({ homeGroupOrder: merged });
+    },
+    [groupOptions, persistOrderPatch, themeSettings.homeGroupOrder, themeSettings.isReady],
+  );
+
+  const handleReorderRegions = useCallback(
+    (visibleAfter: string[]) => {
+      const merged = mergeHomeRegionOrder(
+        themeSettings.isReady ? themeSettings.homeRegionOrder : [],
+        regionOptions.map((option) => option.code),
+        visibleAfter,
+      );
+      persistOrderPatch({ homeRegionOrder: merged });
+    },
+    [persistOrderPatch, regionOptions, themeSettings.homeRegionOrder, themeSettings.isReady],
   );
   const filteredNodes = useMemo(
     () =>
@@ -790,6 +814,7 @@ export function NodeGrid() {
               groups={groupOptions}
               selectedGroup={selectedGroup}
               onSelectGroup={handleSelectGroup}
+              onReorder={me?.logged_in === true ? handleReorderGroups : undefined}
             />
           )}
           {showHomeSort && <HomeSortControl state={sort} showPrice={costsVisible} />}
@@ -800,6 +825,7 @@ export function NodeGrid() {
           regions={regionOptions}
           selectedRegion={selectedRegion}
           onSelectRegion={handleSelectRegion}
+          onReorder={me?.logged_in === true ? handleReorderRegions : undefined}
         />
       )}
       {isList ? (

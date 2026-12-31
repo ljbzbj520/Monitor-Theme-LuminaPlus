@@ -78,6 +78,19 @@ export function normalizeHomeRegionOrder(value: unknown): string[] {
   return result;
 }
 
+/** 把一次可见项拖动结果并回完整顺序，不丢弃别的分组中已排好的项。 */
+export function mergeHomeRegionOrder(
+  previousOrder: readonly string[],
+  visibleBefore: readonly string[],
+  visibleAfter: readonly string[],
+): string[] {
+  const known = new Set(previousOrder);
+  const full = [...previousOrder, ...visibleBefore.filter((code) => !known.has(code))];
+  const visible = new Set(visibleBefore);
+  let cursor = 0;
+  return full.map((code) => (visible.has(code) ? (visibleAfter[cursor++] ?? code) : code));
+}
+
 export function getHomeGroupLabel(group: string) {
   return group.trim();
 }

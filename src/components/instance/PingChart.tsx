@@ -17,6 +17,8 @@ import { ChartTooltip, SwitchToggle } from "./ChartParts";
 import { PingLossStrip, type PingLossRow } from "./PingLossStrip";
 import { RangeSlider } from "./RangeSlider";
 import { useNodeMetrics } from "@/hooks/useNode";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
+import { orderHomepagePingTaskIds } from "@/utils/pingTasks";
 import { alignPingChartRecords } from "./pingChartData";
 import {
   cutPeakValues,
@@ -271,8 +273,37 @@ export function PingChart({
     time: "",
   });
   const isDark = resolvedAppearance === "dark";
-  // API 顺序与后台任务权重一致，响应本身不一定包含可重排的权重。
-  const tasks = useMemo(() => [...(data?.tasks ?? [])], [data]);
+  // 详情页 Ping 图线路顺序跟随首页多线路配置（逐节点覆盖优先，其次全局顺序，其余按后台顺序追加）。
+  const {
+    enableHomepageMultiPing,
+    homepageMultiPingTaskIds,
+    homepageMultiPingNodeTaskIds,
+  } = useThemeSettings();
+  const tasks = useMemo(() => {
+    const rawTasks = [...(data?.tasks ?? [])];
+    if (!enableHomepageMultiPing || rawTasks.length <= 1) return rawTasks;
+    const nodePreferred = homepageMultiPingNodeTaskIds[uuid];
+    const preferred =
+      nodePreferred && nodePreferred.length > 0
+        ? nodePreferred
+        : homepageMultiPingTaskIds;
+    if (preferred.length === 0) return rawTasks;
+    const orderedIds = orderHomepagePingTaskIds(
+      rawTasks.map((task) => task.id),
+      preferred,
+    );
+    const byId = new Map(rawTasks.map((task) => [task.id, task] as const));
+    return orderedIds.flatMap((id) => {
+      const task = byId.get(id);
+      return task ? [task] : [];
+    });
+  }, [
+    data,
+    enableHomepageMultiPing,
+    homepageMultiPingNodeTaskIds,
+    homepageMultiPingTaskIds,
+    uuid,
+  ]);
   const taskLabels = useMemo(() => {
     const counts = new Map<string, number>();
     for (const task of tasks) {

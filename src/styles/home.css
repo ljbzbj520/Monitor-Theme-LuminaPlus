@@ -700,6 +700,27 @@
     box-shadow 160ms ease;
 }
 
+.home-group-tab-draggable {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.home-group-tabs[data-reordering="true"],
+.home-group-tabs[data-reordering="true"] button {
+  cursor: grabbing;
+}
+
+.home-group-tabs button[data-dragging="true"] {
+  position: relative;
+  z-index: 2;
+  border-color: color-mix(in srgb, var(--border-strong) 70%, transparent);
+  background: var(--surface-elev);
+  color: var(--text-primary);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.45);
+  will-change: transform;
+}
+
 .home-group-tabs button:hover {
   color: var(--text-primary);
   background: color-mix(in srgb, var(--hover-bg-a) 72%, transparent);
@@ -825,6 +846,27 @@
 .home-region-chip:hover {
   color: var(--text-primary);
   background: color-mix(in srgb, var(--hover-bg-a) 72%, transparent);
+}
+
+.home-region-chip {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.home-region-chips[data-reordering="true"],
+.home-region-chips[data-reordering="true"] .home-region-chip {
+  cursor: grabbing;
+}
+
+.home-region-chip[data-dragging="true"] {
+  position: relative;
+  z-index: 2;
+  border-color: color-mix(in srgb, var(--border-strong) 70%, transparent);
+  background: var(--surface-elev);
+  color: var(--text-primary);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.45);
+  will-change: transform;
 }
 
 .home-region-chip-code {

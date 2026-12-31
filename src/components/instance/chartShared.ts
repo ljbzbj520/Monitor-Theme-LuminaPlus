@@ -229,6 +229,38 @@ function getChartTooltipPosition({
   return { left, top };
 }
 
+function bindTouchCursor(u: uPlot): () => void {
+  const over = u.over;
+  const apply = (touch: Touch) => {
+    const rect = over.getBoundingClientRect();
+    // 第三个参数 `_pub` 让触屏拖动广播给同一 sync key 的其余图表（详情页六张负载图联动）。
+    (u.setCursor as (opts: { left: number; top: number }, fire?: boolean, pub?: boolean) => void)(
+      {
+        left: clamp(touch.clientX - rect.left, 0, rect.width),
+        top: clamp(touch.clientY - rect.top, 0, rect.height),
+      },
+      true,
+      true,
+    );
+  };
+  const onStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (touch) apply(touch);
+  };
+  const onMove = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    if (event.cancelable) event.preventDefault();
+    apply(touch);
+  };
+  over.addEventListener("touchstart", onStart, { passive: true });
+  over.addEventListener("touchmove", onMove, { passive: false });
+  return () => {
+    over.removeEventListener("touchstart", onStart);
+    over.removeEventListener("touchmove", onMove);
+  };
+}
+
 export function buildChartTooltipHooks({
   dataRef,
   rangeHours,
@@ -248,6 +280,7 @@ export function buildChartTooltipHooks({
 } {
   let frame: number | null = null;
   let view: Window | null = null;
+  let unbindTouch: (() => void) | null = null;
   const cancelScheduled = () => {
     if (frame != null) view?.cancelAnimationFrame(frame);
     frame = null;
@@ -294,10 +327,13 @@ export function buildChartTooltipHooks({
     onInit: (u) => {
       view = u.root.ownerDocument.defaultView;
       u.root.addEventListener("mouseleave", hide);
+      unbindTouch = bindTouchCursor(u);
     },
     onDestroy: (u) => {
       cancelScheduled();
       u.root.removeEventListener("mouseleave", hide);
+      unbindTouch?.();
+      unbindTouch = null;
       view = null;
     },
     onSetCursor: (u) => {

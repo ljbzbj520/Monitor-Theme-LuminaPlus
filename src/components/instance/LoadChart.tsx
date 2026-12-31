@@ -69,6 +69,9 @@ const LOAD_INTERPOLATE_KEYS = [
   "ram",
   "swap",
   "disk",
+  "ramBytes",
+  "swapBytes",
+  "diskBytes",
   "netIn",
   "netOut",
   "connections",
@@ -80,6 +83,12 @@ interface ChartPoint {
   time: number;
   [key: string]: number | null;
 }
+
+const BYTE_DETAIL_KEYS: Readonly<Record<string, string>> = {
+  ram: "ramBytes",
+  swap: "swapBytes",
+  disk: "diskBytes",
+};
 
 function metricData(points: ChartPoint[], keys: string[]): uPlot.AlignedData {
   const times = points.map((point) => point.time);
@@ -96,6 +105,9 @@ const DOWNSAMPLE_KEYS = [
   "ram",
   "swap",
   "disk",
+  "ramBytes",
+  "swapBytes",
+  "diskBytes",
   "netIn",
   "netOut",
   "connections",
@@ -138,6 +150,9 @@ function pointFromNode(node: NodeMetrics): ChartPoint {
     ram: node.ramTotal > 0 ? (node.ramUsed / node.ramTotal) * 100 : null,
     swap: node.swapTotal > 0 ? (node.swapUsed / node.swapTotal) * 100 : null,
     disk: node.diskTotal > 0 ? (node.diskUsed / node.diskTotal) * 100 : null,
+    ramBytes: node.ramTotal > 0 ? node.ramUsed : null,
+    swapBytes: node.swapTotal > 0 ? node.swapUsed : null,
+    diskBytes: node.diskTotal > 0 ? node.diskUsed : null,
     netIn: node.netDown,
     netOut: node.netUp,
     connections: node.connectionsTcp,
@@ -146,8 +161,16 @@ function pointFromNode(node: NodeMetrics): ChartPoint {
   };
 }
 
-function formatTooltipValue(key: string, value: number | null | undefined, unit: string) {
+function formatTooltipValue(
+  key: string,
+  value: number | null | undefined,
+  unit: string,
+  bytes?: number | null,
+) {
   if (value == null || !Number.isFinite(value)) return "—";
+  if (unit === "%" && bytes != null && Number.isFinite(bytes)) {
+    return `${formatBytes(bytes)} · ${value.toFixed(2)}%`;
+  }
   if (key === "netIn" || key === "netOut") return formatTrafficRateLabel(value);
   if (unit === "%") return `${value.toFixed(2)}%`;
   if (key === "process" || key === "connections" || key === "udp") return `${Math.round(value)}`;
@@ -185,6 +208,7 @@ function buildBaseOptions({
   axisKind,
   axisSize = 52,
   xRange,
+  syncKey,
 }: {
   title: string;
   keys: string[];
@@ -195,13 +219,25 @@ function buildBaseOptions({
   axisKind: "percent" | "network" | "count";
   axisSize?: number;
   xRange?: [number, number] | null;
+  syncKey: string;
 }): Omit<uPlot.Options, "width" | "height"> {
   const isDark = resolvedAppearance === "dark";
   const { grid, text } = getAxisColors(isDark);
 
   return {
     padding: [8, 12, 10, 2],
-    cursor: { drag: { x: true, y: false } },
+    cursor: {
+      drag: { x: true, y: false },
+      sync: {
+        key: syncKey,
+        scales: ["x", null],
+        match: [() => true, () => true],
+        filters: {
+          pub: (type) => type === "mousemove",
+          sub: (type) => type === "mousemove",
+        },
+      },
+    },
     legend: { show: false },
     scales: {
       x: xRange ? { time: true, auto: false, range: () => xRange } : { time: true },
@@ -297,9 +333,21 @@ const ChartCard = memo(function ChartCard({
     time: "",
   });
   const data = useMemo(() => metricData(points, keys), [points, keys]);
+  const byteDetail = useMemo(
+    () =>
+      keys.map((key) => {
+        const byteKey = BYTE_DETAIL_KEYS[key];
+        return byteKey ? points.map((point) => point[byteKey] ?? null) : null;
+      }),
+    [points, keys],
+  );
+  const byteDetailRef = useRef(byteDetail);
   useLayoutEffect(() => {
     dataRef.current = data;
-  }, [data]);
+    byteDetailRef.current = byteDetail;
+  }, [byteDetail, data]);
+  const hasByteDetail = keys.some((key) => BYTE_DETAIL_KEYS[key] != null);
+  const syncKey = `load-${uuid}-${rangeHours}`;
   const baseOptions = useMemo(
     () =>
       buildBaseOptions({
@@ -312,15 +360,16 @@ const ChartCard = memo(function ChartCard({
         axisKind,
         axisSize,
         xRange,
+        syncKey,
       }),
-    [axisKind, axisSize, colors, keys, rangeHours, resolvedAppearance, spanGaps, title, xRange],
+    [axisKind, axisSize, colors, keys, rangeHours, resolvedAppearance, spanGaps, syncKey, title, xRange],
   );
 
   const enhancedOptions = useMemo<Omit<uPlot.Options, "width" | "height">>(() => {
     const tooltip = buildChartTooltipHooks({
       dataRef,
       rangeHours,
-      estimatedWidth: 176,
+      estimatedWidth: hasByteDetail ? 228 : 176,
       setTooltip,
       buildRows: (idx) =>
         keys.map((key, keyIndex) => ({
@@ -329,6 +378,7 @@ const ChartCard = memo(function ChartCard({
             key,
             dataRef.current[keyIndex + 1]?.[idx] as number | null | undefined,
             unit,
+            byteDetailRef.current[keyIndex]?.[idx],
           ),
           color: colors[keyIndex] ?? colors[0],
         })),
@@ -342,7 +392,7 @@ const ChartCard = memo(function ChartCard({
         setCursor: [tooltip.onSetCursor],
       },
     };
-  }, [colors, keys, baseOptions, rangeHours, unit]);
+  }, [colors, hasByteDetail, keys, baseOptions, rangeHours, unit]);
 
   const chartOptions = useMemo<uPlot.Options>(
     () => ({ ...enhancedOptions, width: w, height: h }) as uPlot.Options,
@@ -444,6 +494,14 @@ export function LoadChart({
               ? (record.swap / totals.swapTotal) * 100
               : null,
         disk: totals.diskTotal > 0 ? (record.disk / totals.diskTotal) * 100 : null,
+        ramBytes: totals.ramTotal > 0 ? record.ram : null,
+        swapBytes:
+          record.history_capabilities?.swap === false
+            ? null
+            : totals.swapTotal > 0
+              ? record.swap
+              : null,
+        diskBytes: totals.diskTotal > 0 ? record.disk : null,
         netIn: record.net_in,
         netOut: record.net_out,
         connections: record.history_capabilities?.connections === false ? null : record.connections,
