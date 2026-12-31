@@ -1050,16 +1050,26 @@ export function buildPingBuckets(
     bucketIndex: number,
     sample: PingOverviewItem["samples"][number],
   ) => {
-    const { total: sampleCount, lost: sampleLost, valid: sampleValid } =
-      resolvePingSampleCounts(sample);
+    const sampleCount =
+      typeof sample.count === "number" && Number.isFinite(sample.count) && sample.count > 0
+        ? Math.max(1, Math.round(sample.count))
+        : 1;
+    const sampleLossPct =
+      typeof sample.loss === "number" && Number.isFinite(sample.loss)
+        ? Math.min(100, Math.max(0, sample.loss))
+        : sample.value < 0
+          ? 100
+          : 0;
+    // monitor-hub 的逐分钟点没有返回原始探测次数(count=1)，直接携带该分钟丢包百分比(如 34%)；
+    // 这里按小数累加精确丢包权重，避免 34% 被 Math.round(0.34*1)=0 吞成绿格。
+    const exactLost = (sampleLossPct / 100) * sampleCount;
+    const exactValid = sampleCount - exactLost;
 
     totals[bucketIndex] += sampleCount;
-    losts[bucketIndex] += sampleLost;
-    // 聚合点的 value 已由 metric 适配层恢复为“成功样本均值”，这里按 valid count
-    // 加权；旧接口/模拟数据没有 count，仍等价于单样本累加。
-    if (sample.value >= 0 && sampleValid > 0) {
-      positiveSums[bucketIndex] += sample.value * sampleValid;
-      positiveCounts[bucketIndex] += sampleValid;
+    losts[bucketIndex] += exactLost;
+    if (sample.value >= 0 && exactValid > 0) {
+      positiveSums[bucketIndex] += sample.value * exactValid;
+      positiveCounts[bucketIndex] += exactValid;
     }
   };
 
@@ -1102,13 +1112,14 @@ export function buildPingBuckets(
     const startAt = windowStart + index * bucketMs;
     const endAt = startAt + bucketMs;
     const total = totals[index];
-    const lost = Math.round(losts[index]);
+    const exactLost = losts[index];
+    const lost = Math.round(exactLost);
     const positiveCount = positiveCounts[index];
 
     return {
       index,
       value: positiveCount > 0 ? positiveSums[index] / positiveCount : null,
-      loss: total > 0 ? (lost / total) * 100 : null,
+      loss: total > 0 ? (exactLost / total) * 100 : null,
       total,
       lost,
       startAt,

@@ -31,6 +31,11 @@ function formatLossBucketSummary(
 ) {
   if (!bucket) return "—";
   if (bucket.total <= 0 || bucket.loss == null) return "无样本";
+  const roundedRatioPct = (bucket.lost / bucket.total) * 100;
+  // monitor 聚合分钟点不含原始包数分母时，丢包率为精确加权百分比，省略失真的 lost/total 整数比。
+  if (Math.abs(roundedRatioPct - bucket.loss) > 0.5) {
+    return `${trimFixed(bucket.loss, 1)}%`;
+  }
   return `${trimFixed(bucket.loss, 1)}%${separator}${bucket.lost}/${bucket.total}`;
 }
 

@@ -146,6 +146,25 @@ describe("homepage ping metric interval adaptation", () => {
     expect(buckets).toHaveLength(18);
     expect(buckets.filter((bucket) => bucket.total > 0)).toHaveLength(1);
   });
+
+  it("preserves fractional per-minute loss percentages from monitor-hub buckets instead of rounding 34% down to 0%", () => {
+    const buckets = buildPingBuckets(
+      {
+        metricIntervalMs: MINUTE_MS,
+        samples: [
+          { time: NOW - 3 * MINUTE_MS, value: 160, count: 1, loss: 0 },
+          { time: NOW - 2 * MINUTE_MS, value: 162, count: 1, loss: 34 },
+          { time: NOW - 1 * MINUTE_MS, value: 159, count: 1, loss: 0 },
+        ],
+      },
+      18,
+      NOW,
+    );
+
+    const lastBucket = buckets[buckets.length - 1];
+    expect(lastBucket?.total).toBe(3);
+    expect(lastBucket?.loss).toBeCloseTo(34 / 3, 4);
+  });
 });
 
 describe("homepage ping polling selection", () => {

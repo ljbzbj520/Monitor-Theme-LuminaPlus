@@ -258,6 +258,7 @@ export function PingChart({
     applyRange(validMin, validMax);
   };
   const chartRef = useRef<uPlot.AlignedData>([[]]);
+  const latencyLossRef = useRef<Array<Array<number | null | undefined>>>([]);
   const [tooltip, setTooltip] = useState<ChartTooltipState>({
     show: false,
     left: 0,
@@ -360,7 +361,7 @@ export function PingChart({
   }, [data, sortedRecords, taskKeySet, tasks]);
 
   // 对齐结果独立缓存；仅对当前指标执行断点处理和降采样，削峰不影响丢包率。
-  const latencyChart = useMemo(() => {
+  const latencyResult = useMemo(() => {
     if (!chartPoints || chartMetric !== "latency") return null;
     let points = chartPoints.latencyPoints;
     if (cutPeak && taskKeys.length > 0) {
@@ -372,15 +373,37 @@ export function PingChart({
     const perTask = taskKeys.map((taskKey) =>
       points.map((point) => point[taskKey]),
     );
+    const lossByTime = new Map(
+      chartPoints.lossPoints.map((point) => [point.time, point] as const),
+    );
+    const lossPerTask = taskKeys.map((taskKey) =>
+      points.map((point) => {
+        const value = lossByTime.get(point.time)?.[taskKey];
+        return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+      }),
+    );
+    const lossWeights = taskKeys.map((taskKey) =>
+      points.map((point) => chartPoints.lossWeightMap.get(point.time)?.[taskKey] ?? 1),
+    );
 
     const reduced = downsampleAligned(times, perTask, MAX_RENDER_POINTS, !cutPeak);
+    const reducedLoss = downsampleWeightedAligned(
+      times,
+      lossPerTask,
+      lossWeights,
+      MAX_RENDER_POINTS,
+    );
     const smoothed = smoothByCount(
       reduced.perTask,
       cutPeak ? SMOOTH_WINDOW_POINTS_PEAK : SMOOTH_WINDOW_POINTS,
     );
 
-    return [reduced.times, ...smoothed] as uPlot.AlignedData;
+    return {
+      data: [reduced.times, ...smoothed] as uPlot.AlignedData,
+      loss: reducedLoss.perTask,
+    };
   }, [chartMetric, chartPoints, cutPeak, taskKeys]);
+  const latencyChart = latencyResult?.data ?? null;
 
   const lossChart = useMemo(() => {
     if (!chartPoints || chartMetric !== "loss") return null;
@@ -408,7 +431,8 @@ export function PingChart({
 
   useEffect(() => {
     if (chart) chartRef.current = chart;
-  }, [chart]);
+    latencyLossRef.current = latencyResult?.loss ?? [];
+  }, [chart, latencyResult]);
 
   const requestedXRange = useMemo(() => historyChartRangeSeconds(data), [data]);
   const coverageMeta = useMemo(() => {
@@ -549,17 +573,25 @@ export function PingChart({
     const tooltipHooks = buildChartTooltipHooks({
       dataRef: chartRef,
       rangeHours: hours,
-      estimatedWidth: chartMetric === "latency" ? 246 : 196,
+      estimatedWidth: chartMetric === "latency" ? 276 : 196,
       setTooltip,
       buildRows: (idx) =>
         visibleTasks
           .map((task) => {
             const taskIndex = taskIndexById.get(task.id) ?? 0;
             const raw = chartRef.current[taskIndex + 1]?.[idx] as number | null | undefined;
+            const lossAtPoint =
+              chartMetric === "latency"
+                ? latencyLossRef.current[taskIndex]?.[idx]
+                : null;
             return {
               taskId: task.id,
               label: taskLabels.get(task.id) ?? `任务 #${task.id}`,
               raw: typeof raw === "number" && Number.isFinite(raw) ? raw : null,
+              lossAtPoint:
+                typeof lossAtPoint === "number" && Number.isFinite(lossAtPoint) && lossAtPoint > 0
+                  ? lossAtPoint
+                  : null,
               color: taskColors.get(task.id) ?? colorForSeries(taskIndex, tasks.length),
             };
           })
@@ -568,18 +600,21 @@ export function PingChart({
             if (b.raw == null) return -1;
             return b.raw - a.raw;
           })
-          .map(({ taskId, label, raw, color }) => {
+          .map(({ taskId, label, raw, lossAtPoint, color }) => {
             const p95 = p95ByTask.get(taskId);
+            const lossSuffix = lossAtPoint != null ? ` · 丢${Math.round(lossAtPoint)}%` : "";
             return {
               label,
               value:
                 raw == null
-                  ? "—"
+                  ? lossAtPoint != null
+                    ? `丢包 ${Math.round(lossAtPoint)}%`
+                    : "—"
                   : chartMetric === "loss"
                     ? `${raw.toFixed(1)}%`
                     : p95 != null
-                      ? `${raw.toFixed(1)} ms · P95 ${Math.round(p95)}`
-                      : `${raw.toFixed(1)} ms`,
+                      ? `${raw.toFixed(1)} ms${lossSuffix} · P95 ${Math.round(p95)}`
+                      : `${raw.toFixed(1)} ms${lossSuffix}`,
               color,
             };
           }),
@@ -641,9 +676,81 @@ export function PingChart({
         ],
         destroy: [tooltipHooks.onDestroy],
         setCursor: [tooltipHooks.onSetCursor],
+        draw:
+          chartMetric === "latency"
+            ? [
+                (u) => {
+                  const lossSeries = latencyResult?.loss ?? [];
+                  const times = u.data[0];
+                  if (!times || times.length === 0 || lossSeries.length === 0) return;
+                  const { left, top, width, height } = u.bbox;
+                  if (width <= 0 || height <= 0) return;
+                  const xMin = u.scales.x.min;
+                  const xMax = u.scales.x.max;
+                  if (xMin == null || xMax == null) return;
+
+                  const dpr = window.devicePixelRatio || 1;
+                  const ctx = u.ctx;
+                  const barW = Math.max(2 * dpr, Math.min(3.5 * dpr, (width / Math.max(60, times.length)) * 0.55));
+                  const bottomY = top + height;
+
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.rect(left, top, width, height);
+                  ctx.clip();
+
+                  for (let taskIndex = 0; taskIndex < tasks.length; taskIndex += 1) {
+                    const task = tasks[taskIndex];
+                    if (hiddenTasks.has(task.id)) continue;
+                    const taskLoss = lossSeries[taskIndex];
+                    const taskLatency = u.data[taskIndex + 1];
+                    if (!taskLoss) continue;
+                    const strokeColor =
+                      taskColors.get(task.id) ?? colorForSeries(taskIndex, tasks.length);
+
+                    for (let i = 0; i < times.length; i += 1) {
+                      const ts = times[i];
+                      if (ts < xMin || ts > xMax) continue;
+                      const lossPct = taskLoss[i];
+                      if (typeof lossPct !== "number" || !Number.isFinite(lossPct) || lossPct <= 0) {
+                        continue;
+                      }
+                      const cx = u.valToPos(ts, "x", true);
+                      if (!Number.isFinite(cx)) continue;
+
+                      // 底部红色半透明丢包竖条，一眼区分丢包时段与严重程度
+                      const barH = Math.max(
+                        4 * dpr,
+                        Math.min(1, lossPct / 100) * height * 0.22,
+                      );
+                      ctx.fillStyle = "rgba(239, 68, 68, 0.36)";
+                      ctx.fillRect(cx - barW / 2, bottomY - barH, barW, barH);
+
+                      // 在对应折线点位叠一个小型红点，标明是哪条线路发生了丢包
+                      const lat = taskLatency?.[i];
+                      if (typeof lat === "number" && Number.isFinite(lat)) {
+                        const cy = u.valToPos(lat, "y", true);
+                        if (Number.isFinite(cy)) {
+                          const radius = (lossPct >= 50 ? 3.1 : 2.3) * dpr;
+                          ctx.beginPath();
+                          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                          ctx.fillStyle = "#ef4444";
+                          ctx.fill();
+                          ctx.lineWidth = 1.1 * dpr;
+                          ctx.strokeStyle = strokeColor;
+                          ctx.stroke();
+                        }
+                      }
+                    }
+                  }
+
+                  ctx.restore();
+                },
+              ]
+            : undefined,
       },
     };
-  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, p95ByTask, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
+  }, [chart, chartMetric, connectNulls, effectiveXRange, hiddenTasks, hours, isDark, latencyResult, p95ByTask, taskColors, taskIndexById, taskLabels, tasks, visibleTasks, yRange]);
 
   const options = useMemo<uPlot.Options | null>(
     () => (baseOptions ? { ...baseOptions, width: w, height: h } : null),
