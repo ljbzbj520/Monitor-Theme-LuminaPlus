@@ -965,26 +965,35 @@
   }
 }
 
-/* === 小卡片中间信息条：图标紧贴文字 + 两行垂直对齐 + 整块水平居中 === */
+/* === 小卡片中间信息条：图标紧贴文字 + 三格同行基线绝对齐平 + 整块水平居中 === */
 .compact-node-info-tile {
   align-items: center;
+  justify-content: flex-start !important;
+  min-height: 0 !important;
+  padding: 6px 8px !important;
 }
 
 .compact-node-info-content {
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
+  gap: 3px !important;
 }
 
 .compact-node-info-row {
   justify-content: flex-start;
   gap: 5px;
+  min-height: 15px;
+  line-height: 15px !important;
 }
 
 .compact-node-info-row-value {
   text-align: left;
+  line-height: 15px;
 }
 
 .compact-node-traffic-pulse {
-  justify-content: center;
+  width: 100%;
+  min-width: 72px;
+  margin-top: 2px;
 }
